@@ -45,6 +45,7 @@ import schweppes.feature.redactor.generated.resources.close
 @Composable
 fun ToolBar(
     onOpenProjectDir: () -> Unit,
+    onRunScript: () -> Unit,
     onSelectFile: (ProjectFile) -> Unit,
     onCloseFile: (ProjectFile) -> Unit,
     openedFiles: List<ProjectFile>,
@@ -100,7 +101,7 @@ fun ToolBar(
             colors = IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
             modifier = Modifier.size(32.dp),
             shape = RoundedCornerShape(8.dp),
-            onClick = onOpenProjectDir,
+            onClick = onRunScript,
         ) {
             Icon(
                 tint = MaterialTheme.colorScheme.onPrimary,

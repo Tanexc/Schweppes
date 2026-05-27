@@ -22,6 +22,7 @@ import ru.mephi.schweppes.feature.redactor.di.RedactorComponent
 import ru.mephi.schweppes.feature.redactor.presentation.RedactorUiEvent
 import ru.mephi.schweppes.feature.redactor.ui.CreateFileDialog
 import ru.mephi.schweppes.feature.redactor.ui.FileTree
+import ru.mephi.schweppes.feature.redactor.ui.OutputTerminal
 import ru.mephi.schweppes.feature.redactor.ui.Slider
 import ru.mephi.schweppes.feature.redactor.ui.ToolBar
 import ru.mephi.schweppes.feature.redactor.ui.textredactor.TextRedactor
@@ -37,52 +38,81 @@ fun RedactorScreen(component: RedactorComponent) {
             .background(MaterialTheme.colorScheme.surface.copy(0.9f))
     ) {
         var containerWidth by remember { mutableStateOf(0) }
+        var containerHeight by remember { mutableStateOf(0) }
         var ratio by remember { mutableStateOf(0.2f) }
+        var outputRatio by remember { mutableStateOf(0.28f) }
 
         ToolBar(
             onOpenProjectDir = { component.onEvent(RedactorUiEvent.OnOpenProjectDir) },
+            onRunScript = { component.onEvent(RedactorUiEvent.RunScript) },
             onSelectFile = { file -> component.onEvent(RedactorUiEvent.OnSelectFile(file)) },
             onCloseFile = { file -> component.onEvent(RedactorUiEvent.OnCloseFile(file)) },
             openedFiles = state.openedFiles,
             activeFile = state.activeFile,
         )
 
-        Row(
+        Column(
             Modifier
-                .padding(4.dp)
+                .weight(1f)
                 .fillMaxSize()
-                .onSizeChanged { containerWidth = it.width }
+                .onSizeChanged { containerHeight = it.height }
         ) {
-            FileTree(
-                projectDir = state.projectDir,
-                activeFile = state.activeFile,
-                onOpenFile = { file -> component.onEvent(RedactorUiEvent.OnOpenFile(file)) },
-                modifier = Modifier
-                    .weight(ratio),
-                onNewFileInDirectory = { directory -> createFileParentDir = directory },
-            )
+            Row(
+                Modifier
+                    .padding(4.dp)
+                    .weight(1f - outputRatio)
+                    .fillMaxSize()
+                    .onSizeChanged { containerWidth = it.width }
+            ) {
+                FileTree(
+                    projectDir = state.projectDir,
+                    activeFile = state.activeFile,
+                    onOpenFile = { file -> component.onEvent(RedactorUiEvent.OnOpenFile(file)) },
+                    modifier = Modifier
+                        .weight(ratio),
+                    onNewFileInDirectory = { directory -> createFileParentDir = directory },
+                )
+                Slider(
+                    containerWidth = containerWidth,
+                    onDrag = { dragAmount ->
+                        if (containerWidth > 0) {
+                            ratio = (ratio + dragAmount / containerWidth).coerceIn(0.0001f, 0.9999f)
+                        }
+                    }
+                )
+                if (state.activeFile == null) {
+                    Box(
+                        modifier = Modifier
+                            .clip(TextRedactorDefaults.shape)
+                            .weight(1f - ratio)
+                            .fillMaxSize()
+                            .background(TextRedactorDefaults.colors.backgroundColor.copy(0.5f))
+                    )
+                } else {
+                    TextRedactor(
+                        text = state.redactorText,
+                        modifier = Modifier
+                            .weight(1f - ratio),
+                        onTextEdited = { text -> component.onEvent(RedactorUiEvent.OnTextEdited(text)) },
+                    )
+                }
+            }
+
             Slider(
-                containerWidth = containerWidth,
+                containerHeight = containerHeight,
                 onDrag = { dragAmount ->
-                    ratio = (ratio + dragAmount / containerWidth).coerceIn(0.0001f, 0.9999f)
+                    if (containerHeight > 0) {
+                        outputRatio = (outputRatio - dragAmount / containerHeight).coerceIn(0.12f, 0.75f)
+                    }
                 }
             )
-            if (state.activeFile == null) {
-                Box(
-                    modifier = Modifier
-                        .clip(TextRedactorDefaults.shape)
-                        .weight(1f - ratio)
-                        .fillMaxSize()
-                        .background(TextRedactorDefaults.colors.backgroundColor.copy(0.5f))
-                )
-            } else {
-                TextRedactor(
-                    text = state.redactorText,
-                    modifier = Modifier
-                        .weight(1f - ratio),
-                    onTextEdited = { text -> component.onEvent(RedactorUiEvent.OnTextEdited(text)) },
-                )
-            }
+            OutputTerminal(
+                modifier = Modifier
+                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                    .weight(outputRatio)
+                    .fillMaxSize(),
+                output = state.snepsOutput,
+            )
         }
     }
 

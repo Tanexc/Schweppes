@@ -10,6 +10,8 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.core.navigation)
+            api(projects.tool.sneps)
+
             implementation(projects.domain)
             implementation(projects.tool.sneps)
             implementation(libs.compose.foundation)

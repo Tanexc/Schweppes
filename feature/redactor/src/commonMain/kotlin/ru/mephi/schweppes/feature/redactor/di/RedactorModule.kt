@@ -4,6 +4,7 @@ import com.arkivanov.decompose.ComponentContext
 import org.koin.dsl.module
 import ru.mephi.schweppes.core.navigation.Config
 import ru.mephi.schweppes.domain.repository.CurrentProjectRepository
+import ru.mephi.schweppes.tool.sneps.DefaultSnepsTool
 
 val redactorModule = module {
     includes(redactorPlatformModule)
@@ -15,6 +16,7 @@ val redactorModule = module {
             onBack = onBack,
             currentProjectRepository = get<CurrentProjectRepository>(),
             fileSystem = get(),
+            snepsTool = DefaultSnepsTool()
         )
     }
 }

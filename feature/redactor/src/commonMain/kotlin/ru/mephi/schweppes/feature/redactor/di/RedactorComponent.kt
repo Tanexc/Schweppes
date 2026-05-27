@@ -13,6 +13,7 @@ import ru.mephi.schweppes.domain.model.ProjectFile
 import ru.mephi.schweppes.feature.redactor.data.RedactorFileSystem
 import ru.mephi.schweppes.feature.redactor.presentation.RedactorUiEvent
 import ru.mephi.schweppes.feature.redactor.presentation.RedactorUiState
+import ru.mephi.schweppes.tool.sneps.SnepsTool
 
 class RedactorComponent(
     componentContext: ComponentContext,
@@ -20,6 +21,7 @@ class RedactorComponent(
     onBack: () -> Unit,
     private val currentProjectRepository: CurrentProjectRepository,
     private val fileSystem: RedactorFileSystem,
+    private val snepsTool: SnepsTool
 ) : BaseComponent(componentContext, onNavigate, onBack) {
     private val _state = MutableStateFlow(RedactorUiState())
     val state: StateFlow<RedactorUiState> = _state.asStateFlow()
@@ -33,9 +35,10 @@ class RedactorComponent(
             is RedactorUiEvent.OnCloseFile -> closeFile(event.file)
             is RedactorUiEvent.OnCreateFile -> createFile(event.parentDirectory, event.filename, event.isDirectory)
             is RedactorUiEvent.OnOpenFile -> openFile(event.file)
-            RedactorUiEvent.OnOpenProjectDir -> openProjectDir()
+            is RedactorUiEvent.OnOpenProjectDir -> openProjectDir()
             is RedactorUiEvent.OnSelectFile -> selectFile(event.file)
             is RedactorUiEvent.OnTextEdited -> updateActiveFileText(event.text)
+            is RedactorUiEvent.RunScript -> runSnepsScript(state.value.redactorText)
         }
     }
 
@@ -60,6 +63,7 @@ class RedactorComponent(
             activeFile = activeFile,
             openedFiles = openedFiles,
             redactorText = activeFile?.path?.let(fileSystem::readText).orEmpty(),
+            snepsOutput = emptyList()
         )
     }
 
@@ -147,6 +151,25 @@ class RedactorComponent(
 
         if (!createdFile.isDirectory) {
             openFile(createdFile)
+        }
+    }
+
+    private fun runSnepsScript(text: String) {
+        componentScope.launch {
+            val output = runCatching {
+                snepsTool.backend.runScript(text)
+            }.fold(
+                onSuccess = { result ->
+                    result.outputs + result.errors.map { error ->
+                        "Error line ${error.lineNumber}: ${error.message}\n${error.input}"
+                    }
+                },
+                onFailure = { error ->
+                    listOf("Error: ${error.message.orEmpty()}")
+                },
+            )
+
+            _state.update { it.copy(snepsOutput = output) }
         }
     }
 

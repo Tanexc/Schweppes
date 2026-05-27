@@ -18,4 +18,6 @@ sealed interface RedactorUiEvent {
         val filename: String,
         val isDirectory: Boolean,
     ) : RedactorUiEvent
+
+    data object RunScript: RedactorUiEvent
 }

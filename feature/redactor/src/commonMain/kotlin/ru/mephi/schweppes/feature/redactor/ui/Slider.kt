@@ -2,11 +2,14 @@ package ru.mephi.schweppes.feature.redactor.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,5 +48,30 @@ fun RowScope.Slider(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(modifier = Modifier.background(color, CircleShape).size(4.dp, 44.dp))
+    }
+}
+
+@Composable
+fun ColumnScope.Slider(
+    containerHeight: Int,
+    color: Color = MaterialTheme.colorScheme.onSurface,
+    onDrag: (Float) -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(8.dp)
+            .pointerHoverIcon(
+                PointerIcon(Cursor(Cursor.N_RESIZE_CURSOR))
+            )
+            .pointerInput(containerHeight) {
+                detectVerticalDragGestures { change, dragAmount ->
+                    change.consume()
+                    onDrag(dragAmount)
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(modifier = Modifier.background(color, CircleShape).size(44.dp, 4.dp))
     }
 }
