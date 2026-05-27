@@ -1,0 +1,8 @@
+<resources>
+    <string name="create_file">Создать файл</string>
+    <string name="create_file_filename">Имя файла</string>
+    <string name="create_file_sneps">Sneps</string>
+    <string name="create_file_directory">Директория</string>
+    <string name="create_file_confirm">Создать</string>
+    <string name="create_file_cancel">Отмена</string>
+</resources>

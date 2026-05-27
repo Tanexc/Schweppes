@@ -1,33 +1,51 @@
 package ru.mephi.schweppes.feature.redactor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
+import ru.mephi.schweppes.domain.model.ProjectFile
+import ru.mephi.schweppes.feature.redactor.di.RedactorComponent
+import ru.mephi.schweppes.feature.redactor.presentation.RedactorUiEvent
+import ru.mephi.schweppes.feature.redactor.ui.CreateFileDialog
 import ru.mephi.schweppes.feature.redactor.ui.FileTree
 import ru.mephi.schweppes.feature.redactor.ui.Slider
+import ru.mephi.schweppes.feature.redactor.ui.ToolBar
 import ru.mephi.schweppes.feature.redactor.ui.textredactor.TextRedactor
+import ru.mephi.schweppes.feature.redactor.ui.textredactor.TextRedactorDefaults
 
 @Composable
 fun RedactorScreen(component: RedactorComponent) {
+    val state by component.state.collectAsState()
+    var createFileParentDir by remember { mutableStateOf<ProjectFile?>(null) }
+
     Column(
         Modifier.fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(MaterialTheme.colorScheme.surface.copy(0.9f))
     ) {
         var containerWidth by remember { mutableStateOf(0) }
         var ratio by remember { mutableStateOf(0.2f) }
+
+        ToolBar(
+            onOpenProjectDir = { component.onEvent(RedactorUiEvent.OnOpenProjectDir) },
+            onSelectFile = { file -> component.onEvent(RedactorUiEvent.OnSelectFile(file)) },
+            onCloseFile = { file -> component.onEvent(RedactorUiEvent.OnCloseFile(file)) },
+            openedFiles = state.openedFiles,
+            activeFile = state.activeFile,
+        )
 
         Row(
             Modifier
@@ -36,8 +54,12 @@ fun RedactorScreen(component: RedactorComponent) {
                 .onSizeChanged { containerWidth = it.width }
         ) {
             FileTree(
+                projectDir = state.projectDir,
+                activeFile = state.activeFile,
+                onOpenFile = { file -> component.onEvent(RedactorUiEvent.OnOpenFile(file)) },
                 modifier = Modifier
-                    .weight(ratio)
+                    .weight(ratio),
+                onNewFileInDirectory = { directory -> createFileParentDir = directory },
             )
             Slider(
                 containerWidth = containerWidth,
@@ -45,11 +67,38 @@ fun RedactorScreen(component: RedactorComponent) {
                     ratio = (ratio + dragAmount / containerWidth).coerceIn(0.0001f, 0.9999f)
                 }
             )
-            TextRedactor(
-                modifier = Modifier
-                    .weight(1f - ratio),
-                onTextEdited = {}
-            )
+            if (state.activeFile == null) {
+                Box(
+                    modifier = Modifier
+                        .clip(TextRedactorDefaults.shape)
+                        .weight(1f - ratio)
+                        .fillMaxSize()
+                        .background(TextRedactorDefaults.colors.backgroundColor.copy(0.5f))
+                )
+            } else {
+                TextRedactor(
+                    text = state.redactorText,
+                    modifier = Modifier
+                        .weight(1f - ratio),
+                    onTextEdited = { text -> component.onEvent(RedactorUiEvent.OnTextEdited(text)) },
+                )
+            }
         }
+    }
+
+    val parentDir = createFileParentDir
+    if (parentDir != null) {
+        CreateFileDialog(
+            onCreateFile = { filename, isDirectory ->
+                component.onEvent(
+                    RedactorUiEvent.OnCreateFile(
+                        parentDirectory = parentDir,
+                        filename = filename,
+                        isDirectory = isDirectory,
+                    )
+                )
+            },
+            onDismiss = { createFileParentDir = null },
+        )
     }
 }

@@ -1,0 +1,28 @@
+# Gradle
+.gradle/
+build/
+**/build/
+
+# Kotlin
+.kotlin/
+*.kotlin_module
+
+# IntelliJ IDEA / Android Studio
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Local machine config
+local.properties
+
+# Compose Desktop packages
+**/build/compose/
+*.dmg
+*.msi
+*.deb
+*.rpm
+
+# OS files
+.DS_Store
+Thumbs.db

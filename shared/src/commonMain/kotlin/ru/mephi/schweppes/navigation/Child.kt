@@ -6,7 +6,7 @@ import ru.mephi.schweppes.core.navigation.Config
 import ru.mephi.schweppes.core.navigation.getComponent
 import ru.mephi.schweppes.feature.manual.ManualComponent
 import ru.mephi.schweppes.feature.manual.ManualScreen
-import ru.mephi.schweppes.feature.redactor.RedactorComponent
+import ru.mephi.schweppes.feature.redactor.di.RedactorComponent
 import ru.mephi.schweppes.feature.redactor.RedactorScreen
 import ru.mephi.schweppes.feature.settings.SettingsComponent
 import ru.mephi.schweppes.feature.settings.SettingsScreen

@@ -1,0 +1,8 @@
+<resources>
+    <string name="create_file">Create file</string>
+    <string name="create_file_filename">Filename</string>
+    <string name="create_file_sneps">Sneps</string>
+    <string name="create_file_directory">Directory</string>
+    <string name="create_file_confirm">Create</string>
+    <string name="create_file_cancel">Cancel</string>
+</resources>

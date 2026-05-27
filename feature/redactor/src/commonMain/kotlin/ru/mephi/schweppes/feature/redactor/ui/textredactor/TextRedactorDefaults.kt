@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 object TextRedactorDefaults {
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(16.dp)
 
     val colors: TextRedactorColors @Composable get() = TextRedactorColors(
         backgroundColor = MaterialTheme.colorScheme.surface,
