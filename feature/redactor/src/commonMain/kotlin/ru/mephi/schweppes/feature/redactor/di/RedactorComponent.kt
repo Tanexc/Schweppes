@@ -157,13 +157,9 @@ class RedactorComponent(
     private fun runSnepsScript(text: String) {
         componentScope.launch {
             val output = runCatching {
-                snepsTool.backend.runScript(text)
+                snepsTool.runScript(text)
             }.fold(
-                onSuccess = { result ->
-                    result.outputs + result.errors.map { error ->
-                        "Error line ${error.lineNumber}: ${error.message}\n${error.input}"
-                    }
-                },
+                onSuccess = { result -> result },
                 onFailure = { error ->
                     listOf("Error: ${error.message.orEmpty()}")
                 },

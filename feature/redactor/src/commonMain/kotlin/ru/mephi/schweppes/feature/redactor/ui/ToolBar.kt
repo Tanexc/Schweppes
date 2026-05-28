@@ -124,8 +124,8 @@ fun FileChip(
     var isHovered by remember { mutableStateOf(false) }
 
     val containerColor = when {
-        isSelected -> MaterialTheme.colorScheme.primary
-        else -> MaterialTheme.colorScheme.secondary
+        isSelected -> MaterialTheme.colorScheme.primary.copy(0.8f)
+        else -> MaterialTheme.colorScheme.secondary.copy(0.8f)
     }
     val contentColor = when {
         isSelected -> MaterialTheme.colorScheme.onPrimary
@@ -156,6 +156,7 @@ fun FileChip(
                     isHovered = false
                 },
         ) {
+            Spacer(Modifier.size(16.dp))
             Text(
                 text = file.name,
                 maxLines = 1,

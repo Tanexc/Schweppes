@@ -1,12 +1,12 @@
 package ru.mephi.schweppes.tool.sneps
 
-import ru.mephi.schweppes.tool.sneps.application.service.DefaultSnepsBackendService
-import ru.mephi.schweppes.tool.sneps.application.service.SnepsBackendService
-
 interface SnepsTool {
-    val backend: SnepsBackendService
+    fun runScript(script: String): List<String>
 }
 
-class DefaultSnepsTool(
-    override val backend: SnepsBackendService = DefaultSnepsBackendService()
-) : SnepsTool
+class DefaultSnepsTool : SnepsTool {
+    private val runner = SnepsScriptRunner()
+
+    override fun runScript(script: String): List<String> =
+        runner.run(script).toOutputLines()
+}

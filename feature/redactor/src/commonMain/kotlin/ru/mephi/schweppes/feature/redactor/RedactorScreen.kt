@@ -102,7 +102,7 @@ fun RedactorScreen(component: RedactorComponent) {
                 containerHeight = containerHeight,
                 onDrag = { dragAmount ->
                     if (containerHeight > 0) {
-                        outputRatio = (outputRatio - dragAmount / containerHeight).coerceIn(0.12f, 0.75f)
+                        outputRatio = (outputRatio - dragAmount / containerHeight).coerceIn(0.07f, 0.99f)
                     }
                 }
             )
@@ -111,7 +111,7 @@ fun RedactorScreen(component: RedactorComponent) {
                     .padding(horizontal = 4.dp, vertical = 4.dp)
                     .weight(outputRatio)
                     .fillMaxSize(),
-                output = state.snepsOutput,
+                output = state.snepsOutput
             )
         }
     }

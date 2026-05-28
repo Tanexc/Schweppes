@@ -60,7 +60,7 @@ fun ColumnScope.Slider(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(8.dp)
+            .height(6.dp)
             .pointerHoverIcon(
                 PointerIcon(Cursor(Cursor.N_RESIZE_CURSOR))
             )
