@@ -8,6 +8,8 @@ import ru.mephi.schweppes.di.initKoin
 import ru.mephi.schweppes.navigation.RootComponent
 
 fun main() {
+    System.setProperty("apple.awt.application.name", "Schweppes")
+
     initKoin()
 
     val lifecycle = LifecycleRegistry()

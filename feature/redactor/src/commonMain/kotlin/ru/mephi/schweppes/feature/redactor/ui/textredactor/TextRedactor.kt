@@ -87,6 +87,7 @@ fun TextRedactor(
                     onValueChange = onTextEdited,
                     textStyle = textStyle.copy(color = colors.textColor),
                     cursorBrush = colors.cursorBrush,
+                    visualTransformation = rememberSnepsSyntaxTransformation(colors.textColor),
                     modifier = Modifier
                         .widthIn(min = (width - lineNumberWidth).pxToDp - 40.dp)
                         .fillMaxWidth()
