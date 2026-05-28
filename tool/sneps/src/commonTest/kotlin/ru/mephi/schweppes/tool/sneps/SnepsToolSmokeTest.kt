@@ -193,16 +193,81 @@ class SnepsToolSmokeTest {
     }
 
     @Test
-    fun rejectsBuildsThatDoNotMatchAnyDefinedFrame() {
+    fun supportsUserDrivesFrameExample() {
         val output = DefaultSnepsTool().runScript(
             """
-            (define-frame Person (class member))
-            (assert member Socrates)
+            (define-frame Drives (ability driver car))
+
+            (assert Drives Arthur Maybach)
+            (assert Drives Igor Lada)
             """.trimIndent()
         )
 
-        assertEquals("(FRAME PERSON (CLASS MEMBER))", output.first())
-        assertTrue(output.last().contains("No frame defined for relations: (MEMBER)"))
+        assertEquals(
+            listOf(
+                "(FRAME DRIVES (ABILITY DRIVER CAR))",
+                "(M1!)",
+                "(M2!)",
+            ),
+            output
+        )
+    }
+
+    @Test
+    fun allowsLowLevelRelationSyntaxWhenFramesAreDefined() {
+        val output = DefaultSnepsTool().runScript(
+            """
+            (define-frame Person (class member))
+            (describe (assert member Socrates))
+            """.trimIndent()
+        )
+
+        assertEquals(
+            listOf(
+                "(FRAME PERSON (CLASS MEMBER))",
+                "(M1! (MEMBER SOCRATES))",
+                "(M1!)",
+            ),
+            output
+        )
+    }
+
+    @Test
+    fun deducesUserSubclassExampleWithLowLevelRelations() {
+        val output = DefaultSnepsTool().runScript(
+            """
+            (define object concept)
+            (define sub-concept super-concept)
+
+            (assert forall (${'$'}x ${'$'}c1 ${'$'}c2)
+                &ant ((build object *x concept *c1)
+                      (build sub-concept *c1 super-concept *c2))
+                cq (build object *x concept *c2))
+
+            (assert object Ivanov concept Student)
+            (assert object Sidorov concept Reader)
+            (assert sub-concept Student super-concept Reader)
+
+            (describe (deduce object Ivanov concept Student))
+            (describe (deduce object Ivanov concept Reader))
+            """.trimIndent()
+        )
+
+        assertEquals(
+            listOf(
+                "(OBJECT CONCEPT)",
+                "(SUB-CONCEPT SUPER-CONCEPT)",
+                "(M1!)",
+                "(M2!)",
+                "(M3!)",
+                "(M4!)",
+                "(M2! (CONCEPT STUDENT) (OBJECT IVANOV))",
+                "(M2!)",
+                "(M5! (CONCEPT READER) (OBJECT IVANOV))",
+                "(M5!)",
+            ),
+            output
+        )
     }
 
     @Test

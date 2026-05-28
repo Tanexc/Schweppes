@@ -152,7 +152,6 @@ internal class SnepsScriptRunner {
                 val head = expression.values.firstOrNull()?.symbol()?.lowercase()
                 if (head == "build") {
                     val wires = parseWirePattern(expression.values.drop(1))
-                    network.validateBuildPattern(wires)
                     listOf(PatternFact.from(wires))
                 } else {
                     expression.values.flatMap(::parsePatternSet)

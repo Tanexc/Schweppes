@@ -59,7 +59,6 @@ internal class SnepsNetwork {
         nodesBySignature.values.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     fun build(wires: List<SnepsWire>, asserted: Boolean): SnepsNode {
-        validateCaseFrame(wires.map(SnepsWire::relation))
         relations += wires.map(SnepsWire::relation)
 
         val signature = wires.signature()
@@ -86,10 +85,6 @@ internal class SnepsNetwork {
         val node = buildRuleNode(wires)
         rules += rule
         return node
-    }
-
-    fun validateBuildPattern(wires: List<PatternWire>) {
-        validateCaseFrame(wires.map(PatternWire::relation))
     }
 
     fun infer() {
@@ -185,18 +180,6 @@ internal class SnepsNetwork {
         nodesBySignature[signature] = node
         registerFact(node, derived = false)
         return node
-    }
-
-    private fun validateCaseFrame(relationNames: List<String>) {
-        if (framesByName.isEmpty()) return
-
-        val normalized = relationNames.normalizedRelations()
-        val hasFrame = framesByName.values.any { frame ->
-            frame.concreteRelations.normalizedRelations() == normalized
-        }
-        if (!hasFrame) {
-            error("No frame defined for relations: ${relationNames.joinToString(prefix = "(", postfix = ")") { it.uppercase() }}")
-        }
     }
 
     private fun deduceFromExisting(pattern: List<PatternWire>): List<SnepsNode> {
