@@ -1,7 +1,11 @@
 package ru.mephi.schweppes.tool.sneps
 
+import ru.mephi.schweppes.tool.sneps.domain.SnepsPreviewResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class SnepsToolSmokeTest {
     @Test
@@ -119,6 +123,72 @@ class SnepsToolSmokeTest {
             ),
             output
         )
+    }
+
+    @Test
+    fun deducesWithArbitraryRelationNamesWithoutHardcodedFacts() {
+        val output = DefaultSnepsTool().runScript(
+            """
+            (define likes object target result)
+            (assert forall (${'$'}x ${'$'}y)
+                ant (build likes *x object *y)
+                cq (build target *x result *y))
+            (assert likes Alice object tea)
+            (describe (deduce target Alice result tea))
+            """.trimIndent()
+        )
+
+        assertEquals(
+            listOf(
+                "(LIKES OBJECT TARGET RESULT)",
+                "(M1!)",
+                "(M2!)",
+                "(M3! (RESULT TEA) (TARGET ALICE))",
+                "(M3!)"
+            ),
+            output
+        )
+    }
+
+    @Test
+    fun generatesGraphPreviewPng() {
+        val preview = DefaultSnepsTool().generatePreview(
+            """
+            (define member class)
+            (assert member Clyde class elephant)
+            """.trimIndent()
+        )
+
+        if (preview is SnepsPreviewResult.Error) {
+            error(preview.message)
+        }
+        val success = assertIs<SnepsPreviewResult.Success>(preview)
+        assertTrue(success.pngBytes.size > 8)
+        assertEquals(0x89.toByte(), success.pngBytes[0])
+        assertEquals('P'.code.toByte(), success.pngBytes[1])
+        assertEquals('N'.code.toByte(), success.pngBytes[2])
+        assertEquals('G'.code.toByte(), success.pngBytes[3])
+    }
+
+    @Test
+    fun graphPreviewUsesOnlyExplicitlyDefinedRelations() {
+        val output = DefaultSnepsTool().runScript(
+            """
+            (define member class)
+            (assert forall (${'$'}x)
+                ant (build member *x class man)
+                cq (build member *x class mortal))
+            (assert member Socrates class man)
+            (show)
+            """.trimIndent()
+        )
+
+        val dot = output.last()
+        assertTrue(dot.contains("MEMBER"))
+        assertTrue(dot.contains("CLASS"))
+        assertFalse(dot.contains("FORALL"))
+        assertFalse(dot.contains("ANT"))
+        assertFalse(dot.contains("CQ"))
     }
 
 }

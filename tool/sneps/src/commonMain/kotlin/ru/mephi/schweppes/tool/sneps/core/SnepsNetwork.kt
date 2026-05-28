@@ -1,7 +1,8 @@
-package ru.mephi.schweppes.tool.sneps
+package ru.mephi.schweppes.tool.sneps.core
 
 internal class SnepsNetwork {
     private val relations = linkedSetOf<String>()
+    private val definedRelations = linkedSetOf<String>()
     private val nodesBySignature = linkedMapOf<String, SnepsNode>()
     private val factsBySignature = linkedMapOf<String, SnepsFact>()
     private val rules = mutableListOf<SnepsRule>()
@@ -12,15 +13,20 @@ internal class SnepsNetwork {
         factsBySignature.clear()
         rules.clear()
         nextMolecularIndex = 1
-        if (resetRelations) relations.clear()
+        if (resetRelations) {
+            relations.clear()
+            definedRelations.clear()
+        }
     }
 
     fun defineRelations(names: List<String>) {
         relations += names
+        definedRelations += names
     }
 
     fun undefineRelations(names: List<String>) {
         relations.removeAll(names.toSet())
+        definedRelations.removeAll(names.toSet())
     }
 
     fun relations(): List<String> = relations.toList()
@@ -70,8 +76,6 @@ internal class SnepsNetwork {
                         if (fact.signature !in factsBySignature) {
                             val node = build(fact.wires, asserted = true)
                             factsBySignature[fact.signature] = SnepsFact(
-                                predicate = fact.predicate,
-                                arguments = fact.arguments,
                                 wires = fact.wires,
                                 node = node,
                                 derived = true
@@ -108,16 +112,27 @@ internal class SnepsNetwork {
 
     fun toDot(): String = buildString {
         appendLine("digraph sneps {")
+        appendLine("  graph [rankdir=LR];")
+        appendLine("  node [shape=box, style=\"rounded,filled\", fillcolor=\"#F5F5F5\", color=\"#9E9E9E\"];")
+        appendLine("  edge [color=\"#546E7A\", fontname=\"Arial\"];")
         nodesBySignature.values.forEach { node ->
-            appendLine("  ${node.name} [label=\"${node.displayName}\"];")
-            node.wires.forEach { wire ->
+            val visibleWires = node.wires.filter { wire -> wire.relation.isDefinedRelation() }
+            if (visibleWires.isEmpty()) return@forEach
+
+            appendLine("  ${node.name.dotId()} [label=${node.displayName.dotId()}, fillcolor=\"#E3F2FD\"];")
+            visibleWires.forEach { wire ->
                 wire.values.forEach { value ->
-                    appendLine("  ${node.name} -> \"${value.snepsCase()}\" [label=\"${wire.relation.snepsCase()}\"];")
+                    val target = value.uppercase()
+                    appendLine("  ${target.dotId()} [label=${target.dotId()}, shape=ellipse, fillcolor=\"#FFFFFF\"];")
+                    appendLine("  ${node.name.dotId()} -> ${target.dotId()} [label=${wire.relation.uppercase().dotId()}];")
                 }
             }
         }
         appendLine("}")
     }
+
+    private fun String.isDefinedRelation(): Boolean =
+        definedRelations.any { relation -> relation.equals(this, ignoreCase = true) }
 
     private fun registerFact(node: SnepsNode, derived: Boolean) {
         val fact = SnepsFact.from(node, derived)
@@ -155,8 +170,6 @@ internal class SnepsNetwork {
                     val fact = consequent.instantiate(bindings)
                     val node = build(fact.wires, asserted = true)
                     factsBySignature[fact.signature] = SnepsFact(
-                        predicate = fact.predicate,
-                        arguments = fact.arguments,
                         wires = fact.wires,
                         node = node,
                         derived = true
@@ -210,3 +223,6 @@ private fun List<PatternWire>.toConcreteWiresOrNull(): List<SnepsWire>? =
 
 private fun List<PatternWire>.isConcrete(): Boolean =
     all { wire -> wire.values.all { it is PatternTerm.Constant } }
+
+private fun String.dotId(): String =
+    "\"${replace("\\", "\\\\").replace("\"", "\\\"")}\""

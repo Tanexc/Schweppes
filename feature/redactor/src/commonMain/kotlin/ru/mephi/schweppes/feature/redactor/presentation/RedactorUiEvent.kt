@@ -19,5 +19,7 @@ sealed interface RedactorUiEvent {
         val isDirectory: Boolean,
     ) : RedactorUiEvent
 
-    data object RunScript: RedactorUiEvent
+    data object RunScript : RedactorUiEvent
+
+    data object GeneratePreview : RedactorUiEvent
 }

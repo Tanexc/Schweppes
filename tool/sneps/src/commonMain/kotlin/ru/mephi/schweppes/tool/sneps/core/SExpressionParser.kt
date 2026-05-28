@@ -1,4 +1,4 @@
-package ru.mephi.schweppes.tool.sneps
+package ru.mephi.schweppes.tool.sneps.core
 
 internal sealed interface SExpression {
     val line: Int

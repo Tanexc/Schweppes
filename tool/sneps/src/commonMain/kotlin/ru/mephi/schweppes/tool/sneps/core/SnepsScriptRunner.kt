@@ -1,4 +1,7 @@
-package ru.mephi.schweppes.tool.sneps
+package ru.mephi.schweppes.tool.sneps.core
+
+import ru.mephi.schweppes.tool.sneps.domain.ScriptExecutionError
+import ru.mephi.schweppes.tool.sneps.domain.ScriptExecutionResult
 
 internal class SnepsScriptRunner {
     private val network = SnepsNetwork()
@@ -36,6 +39,8 @@ internal class SnepsScriptRunner {
         return ScriptExecutionResult(outputs, errors)
     }
 
+    fun graphDot(): String = network.toDot()
+
     private fun evaluate(expression: SExpression): List<String> {
         val list = expression as? SExpression.ListValue ?: return emptyList()
         val command = list.values.firstOrNull()?.symbol()?.lowercase() ?: return emptyList()
@@ -49,12 +54,12 @@ internal class SnepsScriptRunner {
             "define" -> {
                 val relations = args.mapNotNull { it.symbol() }
                 network.defineRelations(relations)
-                listOf(relations.joinToString(separator = " ", prefix = "(", postfix = ")") { it.snepsCase() })
+                listOf(relations.joinToString(separator = " ", prefix = "(", postfix = ")") { it.uppercase() })
             }
             "undefine" -> {
                 val relations = args.mapNotNull { it.symbol() }
                 network.undefineRelations(relations)
-                listOf("Relations undefined: ${relations.joinToString(" ") { it.snepsCase() }}")
+                listOf("Relations undefined: ${relations.joinToString(" ") { it.uppercase() }}")
             }
             "build" -> listOf(network.build(parseWires(args), asserted = false).asNodeSet())
             "assert", "adopt", "add" -> evaluateAssertNodes(args, forward = command == "add").asNodeSetOutput()
@@ -63,7 +68,7 @@ internal class SnepsScriptRunner {
             "findassert" -> network.find(parseWirePattern(args), assertedOnly = true).asNodeSetOutput()
             "describe", "full-describe", "dump", "surface" -> args.flatMap(::describe)
             "list-nodes" -> network.nodes().map { it.displayName }
-            "list-relations" -> listOf(network.relations().joinToString(prefix = "(", postfix = ")") { it.snepsCase() })
+            "list-relations" -> listOf(network.relations().joinToString(prefix = "(", postfix = ")") { it.uppercase() })
             "show" -> listOf(network.toDot())
             else -> listOf("Unsupported SNePS command: ${list.render()}")
         }

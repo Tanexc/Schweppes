@@ -41,11 +41,13 @@ import schweppes.feature.redactor.generated.resources.Res
 import schweppes.feature.redactor.generated.resources.launch
 import schweppes.feature.redactor.generated.resources.open_folder
 import schweppes.feature.redactor.generated.resources.close
+import schweppes.feature.redactor.generated.resources.graph
 
 @Composable
 fun ToolBar(
     onOpenProjectDir: () -> Unit,
     onRunScript: () -> Unit,
+    onGeneratePreview: () -> Unit,
     onSelectFile: (ProjectFile) -> Unit,
     onCloseFile: (ProjectFile) -> Unit,
     openedFiles: List<ProjectFile>,
@@ -96,6 +98,22 @@ fun ToolBar(
             color = MaterialTheme.colorScheme.outline,
             modifier = Modifier.padding(horizontal = 4.dp).height(28.dp),
         )
+
+        IconButton(
+            colors = IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
+            modifier = Modifier.size(32.dp),
+            shape = RoundedCornerShape(8.dp),
+            onClick = onGeneratePreview,
+        ) {
+            Icon(
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(16.dp),
+                painter = painterResource(Res.drawable.graph),
+                contentDescription = "Generate graph preview",
+            )
+        }
+
+        Spacer(Modifier.size(4.dp))
 
         IconButton(
             colors = IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.primary),

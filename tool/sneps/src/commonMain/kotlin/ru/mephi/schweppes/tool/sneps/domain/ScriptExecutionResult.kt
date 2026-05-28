@@ -1,4 +1,4 @@
-package ru.mephi.schweppes.tool.sneps
+package ru.mephi.schweppes.tool.sneps.domain
 
 internal data class ScriptExecutionResult(
     val outputs: List<String>,

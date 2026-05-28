@@ -14,6 +14,7 @@ import ru.mephi.schweppes.feature.redactor.data.RedactorFileSystem
 import ru.mephi.schweppes.feature.redactor.presentation.RedactorUiEvent
 import ru.mephi.schweppes.feature.redactor.presentation.RedactorUiState
 import ru.mephi.schweppes.tool.sneps.SnepsTool
+import ru.mephi.schweppes.tool.sneps.domain.SnepsPreviewResult
 
 class RedactorComponent(
     componentContext: ComponentContext,
@@ -38,6 +39,7 @@ class RedactorComponent(
             is RedactorUiEvent.OnOpenProjectDir -> openProjectDir()
             is RedactorUiEvent.OnSelectFile -> selectFile(event.file)
             is RedactorUiEvent.OnTextEdited -> updateActiveFileText(event.text)
+            is RedactorUiEvent.GeneratePreview -> generateSnepsPreview(state.value.redactorText)
             is RedactorUiEvent.RunScript -> runSnepsScript(state.value.redactorText)
         }
     }
@@ -63,7 +65,7 @@ class RedactorComponent(
             activeFile = activeFile,
             openedFiles = openedFiles,
             redactorText = activeFile?.path?.let(fileSystem::readText).orEmpty(),
-            snepsOutput = emptyList()
+            snepsOutput = emptyList(),
         )
     }
 
@@ -166,6 +168,38 @@ class RedactorComponent(
             )
 
             _state.update { it.copy(snepsOutput = output) }
+        }
+    }
+
+    private fun generateSnepsPreview(text: String) {
+        componentScope.launch {
+            _state.update {
+                it.copy(
+                    isGraphPreviewLoading = true,
+                    graphPreviewMessage = null,
+                )
+            }
+
+            val result = runCatching {
+                snepsTool.generatePreview(text)
+            }.getOrElse { error ->
+                SnepsPreviewResult.Error(error.message.orEmpty())
+            }
+
+            _state.update {
+                when (result) {
+                    is SnepsPreviewResult.Success -> it.copy(
+                        graphPreviewPng = result.pngBytes,
+                        graphPreviewMessage = null,
+                        isGraphPreviewLoading = false,
+                    )
+                    is SnepsPreviewResult.Error -> it.copy(
+                        graphPreviewPng = null,
+                        graphPreviewMessage = result.message,
+                        isGraphPreviewLoading = false,
+                    )
+                }
+            }
         }
     }
 

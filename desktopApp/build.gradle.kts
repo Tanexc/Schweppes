@@ -26,7 +26,7 @@ compose.desktop {
         mainClass = "ru.mephi.schweppes.MainKt"
 
         nativeDistributions {
-            targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
+            targetFormats(TargetFormat.Dmg, TargetFormat.Exe, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "Schweppes"
             packageVersion = "1.0.0"
         }

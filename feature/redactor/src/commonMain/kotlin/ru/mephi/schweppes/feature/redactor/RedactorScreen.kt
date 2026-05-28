@@ -1,11 +1,18 @@
 package ru.mephi.schweppes.feature.redactor
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -17,16 +24,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.painterResource
 import ru.mephi.schweppes.domain.model.ProjectFile
 import ru.mephi.schweppes.feature.redactor.di.RedactorComponent
 import ru.mephi.schweppes.feature.redactor.presentation.RedactorUiEvent
 import ru.mephi.schweppes.feature.redactor.ui.CreateFileDialog
 import ru.mephi.schweppes.feature.redactor.ui.FileTree
+import ru.mephi.schweppes.feature.redactor.ui.GraphPreviewPanel
 import ru.mephi.schweppes.feature.redactor.ui.OutputTerminal
 import ru.mephi.schweppes.feature.redactor.ui.Slider
 import ru.mephi.schweppes.feature.redactor.ui.ToolBar
 import ru.mephi.schweppes.feature.redactor.ui.textredactor.TextRedactor
 import ru.mephi.schweppes.feature.redactor.ui.textredactor.TextRedactorDefaults
+import schweppes.feature.redactor.generated.resources.Res
+import schweppes.feature.redactor.generated.resources.visible
+import schweppes.feature.redactor.generated.resources.visible_off
+
 
 @Composable
 fun RedactorScreen(component: RedactorComponent) {
@@ -39,12 +52,17 @@ fun RedactorScreen(component: RedactorComponent) {
     ) {
         var containerWidth by remember { mutableStateOf(0) }
         var containerHeight by remember { mutableStateOf(0) }
-        var ratio by remember { mutableStateOf(0.2f) }
+        var fileTreeRatio by remember { mutableStateOf(0.2f) }
+        var graphPreviewRatio by remember { mutableStateOf(0.26f) }
         var outputRatio by remember { mutableStateOf(0.28f) }
-
+        val maxGraphPreviewRatio = (0.86f - fileTreeRatio).coerceAtLeast(0.12f)
+        val safeGraphPreviewRatio = graphPreviewRatio.coerceIn(0.12f, maxGraphPreviewRatio)
+        val redactorRatio = (1f - fileTreeRatio - safeGraphPreviewRatio).coerceAtLeast(0.12f)
+        var showGraphBlock by remember { mutableStateOf(false) }
         ToolBar(
             onOpenProjectDir = { component.onEvent(RedactorUiEvent.OnOpenProjectDir) },
             onRunScript = { component.onEvent(RedactorUiEvent.RunScript) },
+            onGeneratePreview = { component.onEvent(RedactorUiEvent.GeneratePreview) },
             onSelectFile = { file -> component.onEvent(RedactorUiEvent.OnSelectFile(file)) },
             onCloseFile = { file -> component.onEvent(RedactorUiEvent.OnCloseFile(file)) },
             openedFiles = state.openedFiles,
@@ -69,14 +87,15 @@ fun RedactorScreen(component: RedactorComponent) {
                     activeFile = state.activeFile,
                     onOpenFile = { file -> component.onEvent(RedactorUiEvent.OnOpenFile(file)) },
                     modifier = Modifier
-                        .weight(ratio),
+                        .weight(fileTreeRatio),
                     onNewFileInDirectory = { directory -> createFileParentDir = directory },
                 )
                 Slider(
                     containerWidth = containerWidth,
                     onDrag = { dragAmount ->
                         if (containerWidth > 0) {
-                            ratio = (ratio + dragAmount / containerWidth).coerceIn(0.0001f, 0.9999f)
+                            fileTreeRatio =
+                                (fileTreeRatio + dragAmount / containerWidth).coerceIn(0.08f, 0.5f)
                         }
                     }
                 )
@@ -84,7 +103,7 @@ fun RedactorScreen(component: RedactorComponent) {
                     Box(
                         modifier = Modifier
                             .clip(TextRedactorDefaults.shape)
-                            .weight(1f - ratio)
+                            .weight(redactorRatio)
                             .fillMaxSize()
                             .background(TextRedactorDefaults.colors.backgroundColor.copy(0.5f))
                     )
@@ -92,9 +111,52 @@ fun RedactorScreen(component: RedactorComponent) {
                     TextRedactor(
                         text = state.redactorText,
                         modifier = Modifier
-                            .weight(1f - ratio),
+                            .weight(redactorRatio),
                         onTextEdited = { text -> component.onEvent(RedactorUiEvent.OnTextEdited(text)) },
                     )
+                }
+                if (showGraphBlock) {
+                    Slider(
+                        containerWidth = containerWidth,
+                        onDrag = { dragAmount ->
+                            if (containerWidth > 0) {
+                                graphPreviewRatio =
+                                    (graphPreviewRatio - dragAmount / containerWidth)
+                                        .coerceIn(0.12f, maxGraphPreviewRatio)
+                            }
+                        }
+                    )
+                    GraphPreviewPanel(
+                        pngBytes = state.graphPreviewPng,
+                        message = state.graphPreviewMessage,
+                        isLoading = state.isGraphPreviewLoading,
+                        modifier = Modifier
+                            .weight(safeGraphPreviewRatio)
+                            .fillMaxSize(),
+                    )
+                }
+                Spacer(Modifier.size(4.dp))
+                Column(
+                    modifier = Modifier,
+                    verticalArrangement = Arrangement.Top
+                ) {
+                    IconButton(
+                        colors = IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                        modifier = Modifier.size(32.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        onClick = { showGraphBlock = !showGraphBlock },
+                    ) {
+                        Icon(
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(16.dp),
+                            painter = if (!showGraphBlock) {
+                                painterResource(Res.drawable.visible)
+                            } else {
+                                painterResource(Res.drawable.visible_off)
+                            },
+                            contentDescription = "Launch",
+                        )
+                    }
                 }
             }
 
@@ -102,7 +164,8 @@ fun RedactorScreen(component: RedactorComponent) {
                 containerHeight = containerHeight,
                 onDrag = { dragAmount ->
                     if (containerHeight > 0) {
-                        outputRatio = (outputRatio - dragAmount / containerHeight).coerceIn(0.07f, 0.99f)
+                        outputRatio =
+                            (outputRatio - dragAmount / containerHeight).coerceIn(0.07f, 0.99f)
                     }
                 }
             )

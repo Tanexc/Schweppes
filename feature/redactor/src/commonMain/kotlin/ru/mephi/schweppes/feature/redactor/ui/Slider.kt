@@ -60,7 +60,7 @@ fun ColumnScope.Slider(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(6.dp)
+            .height(4.dp)
             .pointerHoverIcon(
                 PointerIcon(Cursor(Cursor.N_RESIZE_CURSOR))
             )
@@ -72,6 +72,10 @@ fun ColumnScope.Slider(
             },
         contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.background(color, CircleShape).size(44.dp, 4.dp))
+        Box(
+            modifier = Modifier
+                .background(color, CircleShape)
+                .size(44.dp, 4.dp)
+        )
     }
 }

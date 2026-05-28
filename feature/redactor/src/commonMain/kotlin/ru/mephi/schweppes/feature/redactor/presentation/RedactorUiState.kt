@@ -7,5 +7,8 @@ data class RedactorUiState(
     val activeFile: ProjectFile? = null,
     val openedFiles: List<ProjectFile> = emptyList(),
     val redactorText: String = "",
-    val snepsOutput: List<String> = emptyList()
+    val snepsOutput: List<String> = emptyList(),
+    val graphPreviewPng: ByteArray? = null,
+    val graphPreviewMessage: String? = null,
+    val isGraphPreviewLoading: Boolean = false,
 )
