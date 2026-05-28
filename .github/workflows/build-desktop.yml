@@ -4,6 +4,32 @@ on:
   workflow_dispatch:
 
 jobs:
+  macos:
+    name: macOS DMG
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build macOS package
+        run: ./gradlew :desktopApp:packageDmg
+
+      - name: Upload macOS package
+        uses: actions/upload-artifact@v4
+        with:
+          name: schweppes-macos-dmg
+          path: desktopApp/build/compose/binaries/main/dmg/*.dmg
+          if-no-files-found: error
+
   windows:
     name: Windows EXE/MSI
     runs-on: windows-latest
@@ -21,15 +47,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build Windows packages
-        run: .\gradlew.bat :desktopApp:packageReleaseExe :desktopApp:packageReleaseMsi
+        run: .\gradlew.bat :desktopApp:packageExe :desktopApp:packageMsi
 
       - name: Upload Windows packages
         uses: actions/upload-artifact@v4
         with:
           name: schweppes-windows
           path: |
-            desktopApp/build/compose/binaries/main-release/exe/*.exe
-            desktopApp/build/compose/binaries/main-release/msi/*.msi
+            desktopApp/build/compose/binaries/main/exe/*.exe
+            desktopApp/build/compose/binaries/main/msi/*.msi
           if-no-files-found: error
 
   linux:
@@ -52,11 +78,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build Debian package
-        run: ./gradlew :desktopApp:packageReleaseDeb
+        run: ./gradlew :desktopApp:packageDeb
 
       - name: Upload Linux package
         uses: actions/upload-artifact@v4
         with:
           name: schweppes-linux-deb
-          path: desktopApp/build/compose/binaries/main-release/deb/*.deb
+          path: desktopApp/build/compose/binaries/main/deb/*.deb
           if-no-files-found: error
