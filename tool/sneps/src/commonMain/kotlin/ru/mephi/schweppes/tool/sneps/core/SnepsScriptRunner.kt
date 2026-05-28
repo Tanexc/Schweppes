@@ -61,6 +61,23 @@ internal class SnepsScriptRunner {
                 network.undefineRelations(relations)
                 listOf("Relations undefined: ${relations.joinToString(" ") { it.uppercase() }}")
             }
+            "define-frame" -> {
+                val frame = parseFrame(args)
+                network.defineFrame(frame)
+                listOf("(FRAME ${frame.describe()})")
+            }
+            "undefine-frame" -> {
+                val frameName = args.firstOrNull()?.symbol() ?: error("Frame name expected")
+                network.undefineFrame(frameName)
+                listOf("Frame undefined: ${frameName.uppercase()}")
+            }
+            "list-frames" -> {
+                listOf(network.frames().joinToString(prefix = "(", postfix = ")") { it.name.uppercase() })
+            }
+            "describe-frame" -> {
+                args.mapNotNull { expression -> expression.symbol()?.let(network::frame) }
+                    .map { frame -> "(FRAME ${frame.describe()})" }
+            }
             "build" -> listOf(network.build(parseWires(args), asserted = false).asNodeSet())
             "assert", "adopt", "add" -> evaluateAssertNodes(args, forward = command == "add").asNodeSetOutput()
             "deduce" -> network.deduce(parseWirePattern(args)).asNodeSetOutput()
@@ -134,7 +151,9 @@ internal class SnepsScriptRunner {
             is SExpression.ListValue -> {
                 val head = expression.values.firstOrNull()?.symbol()?.lowercase()
                 if (head == "build") {
-                    listOf(PatternFact.from(parseWirePattern(expression.values.drop(1))))
+                    val wires = parseWirePattern(expression.values.drop(1))
+                    network.validateBuildPattern(wires)
+                    listOf(PatternFact.from(wires))
                 } else {
                     expression.values.flatMap(::parsePatternSet)
                 }
@@ -148,6 +167,8 @@ internal class SnepsScriptRunner {
         }
 
     private fun parseWirePattern(args: List<SExpression>): List<PatternWire> {
+        parseFrameApplication(args)?.let { return it }
+
         val result = mutableListOf<PatternWire>()
         var index = 0
 
@@ -162,6 +183,27 @@ internal class SnepsScriptRunner {
         }
 
         return result
+    }
+
+    private fun parseFrame(args: List<SExpression>): SnepsCaseFrame {
+        val name = args.firstOrNull()?.symbol() ?: error("Frame name expected")
+        val relationsExpression = args.getOrNull(1) as? SExpression.ListValue
+            ?: error("Frame $name requires relation list")
+        val relations = relationsExpression.values.map { expression ->
+            expression.symbol() ?: error("Frame relation must be a symbol")
+        }
+        val description = (args.getOrNull(2) as? SExpression.Text)?.value
+        return SnepsCaseFrame(name = name, relations = relations, description = description)
+    }
+
+    private fun parseFrameApplication(args: List<SExpression>): List<PatternWire>? {
+        val frameName = args.firstOrNull()?.symbol() ?: return null
+        val frame = network.frame(frameName) ?: return null
+        val argumentExpressions = args.drop(1)
+        if (argumentExpressions.size != frame.argumentRelations.size) return null
+
+        val arguments = argumentExpressions.map(::patternTerm)
+        return frame.instantiate(arguments)
     }
 
     private fun patternTerm(expression: SExpression): PatternTerm =

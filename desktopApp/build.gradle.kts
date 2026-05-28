@@ -29,6 +29,18 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Exe, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "Schweppes"
             packageVersion = "1.0.0"
+            includeAllModules = true
+            modules(
+                "java.management",
+                "java.naming",
+                "java.net.http",
+                "java.scripting",
+                "java.security.jgss",
+                "java.sql",
+                "java.xml",
+                "jdk.security.auth",
+                "jdk.unsupported",
+            )
         }
     }
 }

@@ -139,6 +139,10 @@ private class SnepsSyntaxTransformation(
 private val commands = setOf(
     "define",
     "undefine",
+    "define-frame",
+    "undefine-frame",
+    "list-frames",
+    "describe-frame",
     "define-path",
     "undefine-path",
     "assert",

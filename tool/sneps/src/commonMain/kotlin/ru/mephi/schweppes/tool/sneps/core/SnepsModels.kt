@@ -20,6 +20,56 @@ internal data class SnepsWire(
     val values: List<String>
 )
 
+internal data class SnepsCaseFrame(
+    val name: String,
+    val relations: List<String>,
+    val description: String? = null,
+) {
+    init {
+        require(relations.isNotEmpty()) { "Frame $name must contain at least one relation" }
+        require(relations.drop(1).all { !it.equals("nil", ignoreCase = true) }) {
+            "Only the first relation in frame $name may be nil"
+        }
+    }
+
+    val predicateRelation: String? =
+        relations.first().takeUnless { it.equals("nil", ignoreCase = true) }
+
+    val argumentRelations: List<String> =
+        relations.drop(1)
+
+    val concreteRelations: List<String> =
+        relations.filterNot { it.equals("nil", ignoreCase = true) }
+
+    fun instantiate(arguments: List<PatternTerm>): List<PatternWire> {
+        require(arguments.size == argumentRelations.size) {
+            "Frame $name expects ${argumentRelations.size} arguments, got ${arguments.size}"
+        }
+
+        return buildList {
+            predicateRelation?.let { relation ->
+                add(PatternWire(relation, listOf(PatternTerm.Constant(name))))
+            }
+            argumentRelations.zip(arguments).forEach { (relation, argument) ->
+                add(PatternWire(relation, listOf(argument)))
+            }
+        }
+    }
+
+    fun describe(): String =
+        buildString {
+            append(name.uppercase())
+            append(" ")
+            append(relations.joinToString(separator = " ", prefix = "(", postfix = ")") { it.uppercase() })
+            if (!description.isNullOrBlank()) {
+                append(" ")
+                append('"')
+                append(description)
+                append('"')
+            }
+        }
+}
+
 internal data class PatternWire(
     val relation: String,
     val values: List<PatternTerm>

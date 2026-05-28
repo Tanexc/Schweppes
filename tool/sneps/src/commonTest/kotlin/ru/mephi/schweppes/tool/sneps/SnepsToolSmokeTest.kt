@@ -151,6 +151,88 @@ class SnepsToolSmokeTest {
     }
 
     @Test
+    fun buildsNodesFromDefinedFrameApplications() {
+        val output = DefaultSnepsTool().runScript(
+            """
+            (define-frame Person (class member) "[member] is a [class]")
+            (describe (assert Person Socrates))
+            (list-frames)
+            (describe-frame Person)
+            """.trimIndent()
+        )
+
+        assertEquals(
+            listOf(
+                "(FRAME PERSON (CLASS MEMBER) \"[member] is a [class]\")",
+                "(M1! (CLASS PERSON) (MEMBER SOCRATES))",
+                "(M1!)",
+                "(PERSON)",
+                "(FRAME PERSON (CLASS MEMBER) \"[member] is a [class]\")",
+            ),
+            output
+        )
+    }
+
+    @Test
+    fun supportsFramesWithoutPredicateRelation() {
+        val output = DefaultSnepsTool().runScript(
+            """
+            (define-frame Mother (nil motherof))
+            (describe (assert Mother Betty))
+            """.trimIndent()
+        )
+
+        assertEquals(
+            listOf(
+                "(FRAME MOTHER (NIL MOTHEROF))",
+                "(M1! (MOTHEROF BETTY))",
+                "(M1!)",
+            ),
+            output
+        )
+    }
+
+    @Test
+    fun rejectsBuildsThatDoNotMatchAnyDefinedFrame() {
+        val output = DefaultSnepsTool().runScript(
+            """
+            (define-frame Person (class member))
+            (assert member Socrates)
+            """.trimIndent()
+        )
+
+        assertEquals("(FRAME PERSON (CLASS MEMBER))", output.first())
+        assertTrue(output.last().contains("No frame defined for relations: (MEMBER)"))
+    }
+
+    @Test
+    fun deducesThroughFrameApplications() {
+        val output = DefaultSnepsTool().runScript(
+            """
+            (define-frame Man (class member))
+            (define-frame Mortal (class member))
+            (assert forall (${'$'}x)
+                ant (build Man *x)
+                cq (build Mortal *x))
+            (assert Man Socrates)
+            (describe (deduce Mortal Socrates))
+            """.trimIndent()
+        )
+
+        assertEquals(
+            listOf(
+                "(FRAME MAN (CLASS MEMBER))",
+                "(FRAME MORTAL (CLASS MEMBER))",
+                "(M1!)",
+                "(M2!)",
+                "(M3! (CLASS MORTAL) (MEMBER SOCRATES))",
+                "(M3!)",
+            ),
+            output
+        )
+    }
+
+    @Test
     fun generatesGraphPreviewPng() {
         val preview = DefaultSnepsTool().generatePreview(
             """
