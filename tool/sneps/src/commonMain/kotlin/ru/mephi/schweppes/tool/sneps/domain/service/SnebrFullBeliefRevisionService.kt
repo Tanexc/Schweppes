@@ -2,57 +2,137 @@ package ru.mephi.schweppes.tool.sneps.domain.service
 
 import ru.mephi.schweppes.tool.sneps.domain.model.*
 
-class SnebrFullBeliefRevisionService {
-    fun buildSupportSets(asserted: Set<Atom>, derived: Set<Atom>, nodeIndex: Map<Atom, NodeId>): List<SupportSet> {
+class SnebrFullBeliefRevisionService(private val engine: SnepsEngine) {
+    
+    fun buildSupportSets(): List<SupportSet> {
         val result = mutableListOf<SupportSet>()
-        asserted.forEachIndexed { index, atom ->
-            result += SupportSet("support-hyp-${index + 1}", atom, listOfNotNull(nodeIndex[atom]).toSet())
+        val snapshot = engine.snapshot
+        
+        // Build support sets for asserted facts
+        snapshot.facts.forEachIndexed { index, atom ->
+            val supportingNodes = findSupportingNodes(atom)
+            result += SupportSet("support-hyp-${index + 1}", atom, supportingNodes)
         }
-        derived.forEachIndexed { index, atom ->
-            val hypotheses = asserted.filter { samePredicateFamily(it, atom) }.mapNotNullTo(linkedSetOf()) { nodeIndex[it] }
-            result += SupportSet("support-der-${index + 1}", atom, hypotheses)
+        
+        // Build support sets for derived facts
+        snapshot.derivedFacts.forEachIndexed { index, atom ->
+            val supportingNodes = findSupportingNodes(atom)
+            result += SupportSet("support-der-${index + 1}", atom, supportingNodes)
         }
+        
         return result
     }
+    
+    private fun findSupportingNodes(atom: Atom): Set<NodeId> {
+        // Find nodes that support this atom through direct assertion or derivation
+        val supportingNodes = mutableSetOf<NodeId>()
+        
+        // Check if atom is directly asserted
+        if (atom in engine.snapshot.facts) {
+            // Find the molecular node representing this atom
+            engine.snapshot.nodes.forEach { node ->
+                if (node.asserted && representsAtom(node, atom)) {
+                    supportingNodes.add(node.id)
+                }
+            }
+        }
+        
+        // Check if atom is derived from rules
+        engine.snapshot.rules.forEach { rule ->
+            if (rule.consequents.any { consequent ->
+                Unifier.unify(consequent, atom) != null
+            }) {
+                // This rule can derive the atom, so its antecedents support it
+                rule.antecedents.forEach { antecedent ->
+                    findSupportingNodes(antecedent).forEach { supportingNodes.add(it) }
+                }
+            }
+        }
+        
+        return supportingNodes
+    }
+    
+    private fun representsAtom(node: SemanticNode, atom: Atom): Boolean {
+        // Check if this molecular node represents the given atom
+        // This is a simplified check - in a real implementation, you'd need to match the structure
+        return node.outgoing.any { (relation, targets) ->
+            relation.value == atom.predicate && targets.size == atom.arguments.size
+        }
+    }
 
-    fun revise(
-        context: NetworkContext,
-        asserted: Set<Atom>,
-        derived: Set<Atom>,
-        supportSets: List<SupportSet>,
-        strategy: CulpritStrategy = CulpritStrategy.HighestDegree
-    ): BeliefRevisionResult {
-        val supportsByConclusion = supportSets.associateBy { it.conclusion }
+    fun detectContradictions(context: ContextName): List<Contradiction> {
+        val snapshot = engine.snapshot
+        val asserted = snapshot.facts
+        val derived = snapshot.derivedFacts
         val all = asserted + derived
-        val contradictions = all.flatMap { atom ->
+        
+        return all.flatMap { atom ->
             val opposite = atom.copy(positive = !atom.positive)
             if (opposite in all && atom.positive) listOf(
                 Contradiction(
                     id = "contradiction-${atom.render().hashCode().toString().replace('-', 'n')}",
                     positive = atom,
                     negative = opposite,
-                    positiveSupport = supportsByConclusion[atom],
-                    negativeSupport = supportsByConclusion[opposite],
-                    context = context.name
+                    positiveSupport = null, // Will be populated by buildSupportSets
+                    negativeSupport = null, // Will be populated by buildSupportSets
+                    context = context
                 )
             ) else emptyList()
         }.distinctBy { it.id }
+    }
 
-        val decisions = contradictions.map { contradiction ->
-            val candidates = culpritCandidates(contradiction, context.restrictions)
+    fun computeCulpritCandidates(contradiction: Contradiction, existingRestrictions: Set<Set<NodeId>>): List<CulpritCandidate> {
+        val supportSets = buildSupportSets()
+        val supportsByConclusion = supportSets.associateBy { it.conclusion }
+        
+        // Update contradiction with actual support sets
+        val updatedContradiction = contradiction.copy(
+            positiveSupport = supportsByConclusion[contradiction.positive],
+            negativeSupport = supportsByConclusion[contradiction.negative]
+        )
+        
+        return culpritCandidates(updatedContradiction, existingRestrictions)
+    }
+
+    fun removeCulprit(culprit: NodeId, context: ContextName) {
+        // Remove the culprit node from the context
+        engine.removeFromContext(context, setOf(culprit))
+    }
+
+    fun revise(
+        context: ContextName,
+        strategy: CulpritStrategy = CulpritStrategy.HighestDegree
+    ): BeliefRevisionResult {
+        val snapshot = engine.snapshot
+        val supportSets = buildSupportSets()
+        val contradictions = detectContradictions(context)
+        val supportsByConclusion = supportSets.associateBy { it.conclusion }
+        
+        // Update contradictions with actual support sets
+        val updatedContradictions = contradictions.map { contradiction ->
+            contradiction.copy(
+                positiveSupport = supportsByConclusion[contradiction.positive],
+                negativeSupport = supportsByConclusion[contradiction.negative]
+            )
+        }
+
+        val decisions = updatedContradictions.map { contradiction ->
+            val candidates = culpritCandidates(contradiction, emptySet()) // No existing restrictions for now
             val selected = choose(candidates, strategy)
             val action = selected?.let { BeliefRevisionAction.RemoveHypothesis(it.hypothesis) }
                 ?: BeliefRevisionAction.KeepAndWarn
             BeliefRevisionDecision(contradiction, candidates, selected, action)
         }
-        val restrictions = contradictions.mapIndexed { index, contradiction ->
+        
+        val restrictions = updatedContradictions.mapIndexed { index, contradiction ->
             RestrictionSet(
                 id = "restriction-${index + 1}",
                 forbiddenHypotheses = (contradiction.positiveSupport?.hypotheses.orEmpty() + contradiction.negativeSupport?.hypotheses.orEmpty()).toSet(),
                 reason = "Contradiction between ${contradiction.positive.render()} and ${contradiction.negative.render()}"
             )
         }
-        return BeliefRevisionResult(contradictions, decisions, restrictions)
+        
+        return BeliefRevisionResult(updatedContradictions, decisions, restrictions)
     }
 
     private fun culpritCandidates(contradiction: Contradiction, existingRestrictions: Set<Set<NodeId>>): List<CulpritCandidate> {

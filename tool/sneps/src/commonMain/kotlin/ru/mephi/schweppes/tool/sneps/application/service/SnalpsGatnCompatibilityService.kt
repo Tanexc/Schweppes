@@ -5,45 +5,48 @@ import ru.mephi.schweppes.tool.sneps.domain.model.*
 class SnalpsGatnCompatibilityService(
     private val grammar: GatnGrammar,
     private val lexicon: List<LexicalEntry>,
-    private val semanticAction: (String, List<GatnParseNode>) -> Atom? = { _, _ -> null }
+    private val semanticAction: (String, List<ParseTreeNode>) -> Atom? = { _, _ -> null }
 ) {
     private val lexiconBySurface = lexicon.groupBy { it.surface.lowercase() }
+    private val parser = GatnParser(grammar, lexicon, semanticAction)
 
     fun analyze(token: String): MorphologicalAnalysis = MorphologicalAnalysis(token, lexiconBySurface[token.lowercase()].orEmpty())
 
-    fun parse(sentence: String): GatnParseResult = parse(sentence.split(Regex("\\s+")).filter { it.isNotBlank() })
+    fun parse(sentence: String): ParseResult = parser.parse(sentence)
 
-    fun parse(tokens: List<String>): GatnParseResult {
-        val trace = mutableListOf<String>()
-        val result = parseState(grammar.startState, tokens, trace)
-        return result ?: GatnParseResult(false, null, tokens, trace + "No parse")
+    fun parse(tokens: List<String>): ParseResult = parser.parse(tokens)
+
+    fun surface(node: ParseTreeNode): String = parser.generateSurface(node)
+
+    fun parseWithSemanticActions(sentence: String, engine: SnepsEngine): ParseResult {
+        val semanticHandler = GatnParser.createSimpleSemanticActionHandler(engine)
+        val enhancedParser = GatnParser(grammar, lexicon, semanticHandler)
+        return enhancedParser.parse(sentence)
     }
 
-    private fun parseState(stateName: String, tokens: List<String>, trace: MutableList<String>): GatnParseResult? {
-        val state = grammar.states[stateName] ?: return null
-        trace += "state=$stateName tokens=${tokens.joinToString(" ")}"
-        for (arc in state.arcs) {
-            if (arc.terminal) {
-                val node = GatnParseNode(stateName, semantics = semanticAction(stateName, emptyList()))
-                return GatnParseResult(true, node, tokens, trace + "terminal $stateName")
-            }
-            val current = tokens.firstOrNull() ?: continue
-            val lexicalMatch = lexiconBySurface[current.lowercase()].orEmpty().any { it.category == arc.label || it.lemma == arc.label }
-            val labelMatch = lexicalMatch || current.equals(arc.label, ignoreCase = true)
-            if (!labelMatch) continue
-            val child = GatnParseNode(arc.label, current)
-            val next = parseState(arc.target, tokens.drop(1), trace) ?: continue
-            val node = GatnParseNode(stateName, children = listOf(child, next.tree).filterNotNull(), semantics = semanticAction(stateName, listOf(child) + listOfNotNull(next.tree)))
-            return next.copy(tree = node)
+    fun executeNaturalLanguageCommand(sentence: String, engine: SnepsEngine): CommandResult {
+        val result = parseWithSemanticActions(sentence, engine)
+        return if (result.success && result.semanticResult != null) {
+            engine.assertFact(result.semanticResult)
+            CommandResult(
+                success = true,
+                output = listOf("Parsed: ${surface(result.tree?.root ?: ParseTreeNode("empty"))}", "Asserted: ${result.semanticResult.render()}"),
+                semanticResult = result.semanticResult
+            )
+        } else {
+            CommandResult(
+                success = false,
+                output = listOf("Parse failed: ${result.trace.lastOrNull() ?: "unknown error"}"),
+                errors = result.trace
+            )
         }
-        return null
     }
-
-    fun surface(node: GatnParseNode): String = buildString {
-        fun visit(current: GatnParseNode) {
-            current.token?.let { append(it).append(' ') }
-            current.children.forEach(::visit)
-        }
-        visit(node)
-    }.trim()
 }
+
+@Serializable
+data class CommandResult(
+    val success: Boolean,
+    val output: List<String>,
+    val errors: List<String> = emptyList(),
+    val semanticResult: Atom? = null
+)

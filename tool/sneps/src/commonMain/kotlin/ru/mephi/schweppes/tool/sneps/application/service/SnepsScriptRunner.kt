@@ -187,6 +187,7 @@ class SnepsScriptRunner(private val engine: SnepsEngine) {
             else -> Term.Constant(expression.value)
         }
         is SExpression.Text -> Term.Constant(expression.value)
+        is SExpression.Quoted -> parseTerm(expression.value)
         is SExpression.ListValue -> {
             val functor = expression.values.firstOrNull()?.symbolOrText() ?: "term"
             Term.Compound(functor, expression.values.drop(1).map(::parseTerm))
@@ -200,6 +201,7 @@ class SnepsScriptRunner(private val engine: SnepsEngine) {
             else SnepsPath.Unit(UnitPath.Forward(RelationName(value)))
         }
         is SExpression.Text -> SnepsPath.Unit(UnitPath.Forward(RelationName(expression.value)))
+        is SExpression.Quoted -> parsePath(expression.value)
         is SExpression.ListValue -> {
             val head = expression.values.firstOrNull()?.symbol()?.lowercase()
             val tail = expression.values.drop(1)
@@ -247,12 +249,14 @@ class SnepsScriptRunner(private val engine: SnepsEngine) {
     private fun SExpression.symbolOrText(): String = when (this) {
         is SExpression.Symbol -> value
         is SExpression.Text -> value
+        is SExpression.Quoted -> "'" + render(value)
         is SExpression.ListValue -> values.joinToString(prefix = "(", postfix = ")") { render(it) }
     }
 
     private fun render(expression: SExpression): String = when (expression) {
         is SExpression.Symbol -> expression.value
         is SExpression.Text -> "\"${expression.value}\""
+        is SExpression.Quoted -> "'" + render(expression.value)
         is SExpression.ListValue -> expression.values.joinToString(prefix = "(", postfix = ")") { render(it) }
     }
 }

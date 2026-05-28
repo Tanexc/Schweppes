@@ -42,21 +42,31 @@ class SnepsLogParser(private val source: String) {
             }
             "askwhnot" -> {
                 lexer.next()
-                SnepsLogCommand.AskWh(parseWff(), askNot = true)
+                SnepsLogCommand.AskWhNot(parseWff())
             }
-            "define-frame" -> parseDefineFrame()
-            "define-path" -> parseDefinePath()
-            "set-mode-1" -> {
-                lexer.next(); SnepsLogCommand.SetMode(SnepsLogMode.Mode1)
+            "activate" -> {
+                lexer.next()
+                SnepsLogCommand.Activate(parseWff())
             }
-            "set-mode-2" -> {
-                lexer.next(); SnepsLogCommand.SetMode(SnepsLogMode.Mode2)
+            "activate!" -> {
+                lexer.next()
+                SnepsLogCommand.ActivateBang(parseWff())
             }
-            "set-mode-3" -> {
-                lexer.next(); SnepsLogCommand.SetMode(SnepsLogMode.Mode3, preserveRelations = lexer.consumeOptionalSymbol("t"))
+            "clear-infer" -> {
+                lexer.next(); SnepsLogCommand.ClearInfer
             }
             "clearkb" -> {
                 lexer.next(); SnepsLogCommand.ClearKb
+            }
+            "define-frame" -> parseDefineFrame()
+            "define-path" -> parseDefinePath()
+            "describe-terms" -> {
+                lexer.next()
+                val patterns = mutableListOf<String>()
+                while (!lexer.peek().isTerminal) {
+                    patterns += lexer.next().text
+                }
+                SnepsLogCommand.DescribeTerms(patterns)
             }
             "list-terms" -> {
                 lexer.next(); SnepsLogCommand.ListTerms
@@ -64,17 +74,61 @@ class SnepsLogParser(private val source: String) {
             "list-wffs" -> {
                 lexer.next(); SnepsLogCommand.ListWffs
             }
-            "list-contexts" -> {
-                lexer.next(); SnepsLogCommand.ListContexts
+            "set-context" -> {
+                lexer.next()
+                SnepsLogCommand.SetContext(lexer.next().text)
             }
-            "load" -> {
-                lexer.next(); SnepsLogCommand.Load(lexer.next().text)
+            "add-to-context" -> {
+                lexer.next()
+                val context = lexer.next().text
+                SnepsLogCommand.AddToContext(context, parseWff())
+            }
+            "remove-from-context" -> {
+                lexer.next()
+                val context = lexer.next().text
+                SnepsLogCommand.RemoveFromContext(context, parseWff())
+            }
+            "set-default-context" -> {
+                lexer.next()
+                SnepsLogCommand.SetDefaultContext(lexer.next().text)
+            }
+            "set-mode-1" -> {
+                lexer.next(); SnepsLogCommand.SetMode1
+            }
+            "set-mode-2" -> {
+                lexer.next(); SnepsLogCommand.SetMode2
+            }
+            "set-mode-3" -> {
+                lexer.next(); SnepsLogCommand.SetMode3
+            }
+            "set-mode" -> {
+                lexer.next()
+                val mode = when (lexer.next().text.lowercase()) {
+                    "1" -> SnepsLogMode.Mode1
+                    "2" -> SnepsLogMode.Mode2
+                    "3" -> SnepsLogMode.Mode3
+                    else -> SnepsLogMode.Mode1
+                }
+                val preserve = lexer.consumeOptionalSymbol("t")
+                SnepsLogCommand.SetMode(mode, preserve)
             }
             "show" -> {
                 lexer.next(); SnepsLogCommand.Show()
             }
             "perform" -> {
                 lexer.next(); SnepsLogCommand.Perform(parseWff())
+            }
+            "normal" -> {
+                lexer.next(); SnepsLogCommand.Normal
+            }
+            "expert" -> {
+                lexer.next(); SnepsLogCommand.Expert
+            }
+            "unlabeled" -> {
+                lexer.next(); SnepsLogCommand.Unlabeled
+            }
+            "load" -> {
+                lexer.next(); SnepsLogCommand.Load(lexer.next().text)
             }
             else -> {
                 val wff = parseWff()
@@ -259,6 +313,7 @@ private class SExpressionPathParser(private val source: String) {
     private fun parsePath(expression: SExpression): SnepsPath = when (expression) {
         is SExpression.Symbol -> if (expression.value.endsWith("-")) SnepsPath.Unit(UnitPath.Converse(RelationName(expression.value.dropLast(1)))) else SnepsPath.Unit(UnitPath.Forward(RelationName(expression.value)))
         is SExpression.Text -> SnepsPath.Unit(UnitPath.Forward(RelationName(expression.value)))
+        is SExpression.Quoted -> parsePath(expression.value)
         is SExpression.ListValue -> {
             val head = (expression.values.firstOrNull() as? SExpression.Symbol)?.value?.lowercase()
             val tail = expression.values.drop(1)

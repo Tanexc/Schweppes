@@ -13,7 +13,10 @@ sealed interface Config {
     @Serializable
     data object Settings : Config
 
+    @Serializable
+    data object SnepsWorkbench : Config
+
     companion object {
-        val navEntries: List<Config> = listOf(Redactor, Manual, Settings)
+        val navEntries: List<Config> = listOf(Redactor, Manual, Settings, SnepsWorkbench)
     }
 }

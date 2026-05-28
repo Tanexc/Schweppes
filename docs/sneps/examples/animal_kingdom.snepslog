@@ -1,0 +1,54 @@
+# Animal Kingdom Demo
+# Demonstrates concept hierarchies and inheritance
+
+mode 2
+
+# Define concept hierarchy
+define concept Animal "Living organism"
+define concept Mammal "Warm-blooded vertebrate with hair"
+define concept Bird "Feathered vertebrate"
+define concept Fish "Aquatic vertebrate"
+
+# Define inheritance relationships
+assert isa(Mammal, Animal)
+assert isa(Bird, Animal)
+assert isa(Fish, Animal)
+
+# Define specific animals
+define concept Dog "Domestic canine"
+define concept Cat "Domestic feline"
+define concept Eagle "Large bird of prey"
+define concept Salmon "Migratory fish"
+
+assert isa(Dog, Mammal)
+assert isa(Cat, Mammal)
+assert isa(Eagle, Bird)
+assert isa(Salmon, Fish)
+
+# Define instances
+assert instance(Fido, Dog)
+assert instance(Whiskers, Cat)
+assert instance(Aquila, Eagle)
+assert instance(Sammy, Salmon)
+
+# Query the hierarchy
+ask instance(x, Animal)
+ask instance(x, Mammal)
+ask isa(x, Animal)
+
+# Define properties using frames
+define frame AnimalProperties with slots habitat diet lifespan
+
+assert AnimalProperties(habitat Land, diet Carnivore, lifespan 15)
+assert AnimalProperties(habitat Land, diet Omnivore, lifespan 12)
+assert AnimalProperties(habitat Sky, diet Carnivore, lifespan 20)
+assert AnimalProperties(habitat Water, diet Omnivore, lifespan 7)
+
+# Associate properties with instances
+assert frame-instance-of(prop1, AnimalProperties)
+assert frame-instance-of(prop2, AnimalProperties)
+assert frame-instance-of(prop3, AnimalProperties)
+assert frame-instance-of(prop4, AnimalProperties)
+
+# Query properties
+ask AnimalProperties(habitat x, diet y, lifespan z)

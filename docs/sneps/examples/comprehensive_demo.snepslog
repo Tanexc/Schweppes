@@ -1,0 +1,135 @@
+# SNePS Workbench Demo Corpus
+# Comprehensive demonstration of SNePS capabilities
+
+# ===== BASIC RELATIONS AND FACTS =====
+
+mode 1
+
+# Define basic relations
+define relation friend "Friendship relationship"
+define relation parent "Parent-child relationship"
+define relation sibling "Sibling relationship"
+define relation worksAt "Employment relationship"
+
+# Assert basic facts
+assert friend(John, Mary)
+assert friend(Mary, Bob)
+assert parent(Alice, John)
+assert parent(Bob, Sarah)
+assert sibling(John, Lisa)
+assert worksAt(John, CompanyA)
+assert worksAt(Mary, CompanyB)
+
+# Query basic facts
+ask friend(John, x)
+ask parent(x, John)
+ask worksAt(x, CompanyA)
+
+# ===== CONCEPT HIERARCHY =====
+
+# Define concept hierarchy
+define concept Person "Human being"
+define concept Employee "Person who works"
+define concept Manager "Employee with management responsibilities"
+
+# Define inheritance
+assert isa(Employee, Person)
+assert isa(Manager, Employee)
+
+# Create instances
+assert instance(John, Person)
+assert instance(John, Employee)
+assert instance(Mary, Manager)
+
+# Query hierarchy
+ask instance(x, Person)
+ask isa(x, Employee)
+
+# ===== FRAME-BASED KNOWLEDGE =====
+
+# Define frames for structured data
+define frame PersonFrame with slots name age occupation
+define frame CompanyFrame with slots name industry employees
+
+# Create frame instances
+assert PersonFrame(name John, age 30, occupation Engineer)
+assert PersonFrame(name Mary, age 35, occupation Manager)
+assert CompanyFrame(name CompanyA, industry Technology, employees {John})
+assert CompanyFrame(name CompanyB, industry Finance, employees {Mary})
+
+# Query frames
+ask PersonFrame(name x, age y, occupation z)
+ask CompanyFrame(name x, industry y, employees z)
+
+# ===== INFERENCE RULES =====
+
+mode 2
+
+# Define inference rules
+# Friendship is symmetric: if A is friend of B, then B is friend of A
+assert implies(friend(x, y), friend(y, x))
+
+# Transitive friendship: friends of friends are friends
+assert implies(and(friend(x, y), friend(y, z)), friend(x, z))
+
+# Employment implies personhood
+assert implies(worksAt(x, y), instance(x, Person))
+
+# Test inference
+ask friend(Mary, John)  # Should be true due to symmetry
+ask friend(John, Bob)   # Should be true due to transitivity
+
+# ===== PATH-BASED REASONING =====
+
+# Define paths for complex relationships
+define path friend-of-friend (compose friend friend)
+define path colleague (compose worksAt inverse(worksAt))
+
+# Query using paths
+ask friend-of-friend(John, x)
+ask colleague(John, x)
+
+# ===== NATURAL LANGUAGE PROCESSING =====
+
+# The system can also process natural language input
+# Example natural language queries:
+# "Who are John's friends?"
+# "Where does Mary work?"
+# "What companies employ engineers?"
+
+# ===== BELIEF REVISION =====
+
+mode 3
+
+# Demonstrate belief revision with contradictory information
+assert not(friend(John, Mary))  # Contradicts earlier assertion
+
+# The system should handle the contradiction through belief revision
+# and maintain consistency in the knowledge base
+
+# ===== EXPORT CAPABILITIES =====
+
+# The system can export knowledge in various formats:
+# - DOT format for graph visualization
+# - GraphML for external graph tools
+# - JSON for data interchange
+# - Session reports for documentation
+
+# ===== VISUALIZATION =====
+
+# The enhanced graph visualization provides:
+# - Different node colors for different types (base, molecular, rule)
+# - Styled edges with arrowheads for directed relations
+# - Interactive node dragging and selection
+# - Zoom and pan capabilities
+
+# This demo corpus demonstrates the full range of SNePS capabilities:
+# 1. Basic knowledge representation
+# 2. Inheritance hierarchies
+# 3. Frame-based structured data
+# 4. Logical inference
+# 5. Path-based reasoning
+# 6. Natural language processing
+# 7. Belief revision
+# 8. Multiple export formats
+# 9. Interactive visualization

@@ -107,19 +107,25 @@ class FullSnepsUlParser(private val source: String) {
 
     private fun flattenExpressions(expression: SExpression): List<SnepsUlExpression> = when (expression) {
         is SExpression.ListValue -> expression.values.map(::toExpression)
+        is SExpression.Quoted -> flattenExpressions(expression.value)
         else -> listOf(toExpression(expression))
     }
 
     private fun flattenSymbols(expression: SExpression): List<String> = when (expression) {
         is SExpression.ListValue -> expression.values.flatMap(::flattenSymbols)
+        is SExpression.Quoted -> flattenSymbols(expression.value)
         else -> listOf(expression.symbolOrText())
     }
 
     private fun parsePath(expression: SExpression): SnepsPath = when (expression) {
+        is SExpression.Quoted -> parsePath(expression.value)
         is SExpression.Symbol -> {
             val value = expression.value
-            if (value.endsWith("-")) SnepsPath.Unit(UnitPath.Converse(RelationName(value.dropLast(1))))
-            else SnepsPath.Unit(UnitPath.Forward(RelationName(value)))
+            when {
+                value.endsWith("-") -> SnepsPath.Unit(UnitPath.Converse(RelationName(value.dropLast(1))))
+                value == "asserted" -> SnepsPath.Unit(UnitPath.Forward(RelationName("asserted")))
+                else -> SnepsPath.Unit(UnitPath.Forward(RelationName(value)))
+            }
         }
         is SExpression.Text -> SnepsPath.Unit(UnitPath.Forward(RelationName(expression.value)))
         is SExpression.ListValue -> {
@@ -128,13 +134,15 @@ class FullSnepsUlParser(private val source: String) {
             when (head) {
                 "compose" -> SnepsPath.Compose(tail.filterNot { it.symbol() == "!" }.map(::parsePath))
                 "converse" -> SnepsPath.Compose(tail.map(::parsePath).reversed())
-                "kstar" -> SnepsPath.KStar(parsePath(tail.first()))
+                "kstar", "*" -> SnepsPath.KStar(parsePath(tail.first()))
                 "kplus" -> SnepsPath.KPlus(parsePath(tail.first()))
-                "or" -> SnepsPath.Or(tail.map(::parsePath))
-                "and" -> SnepsPath.And(tail.map(::parsePath))
+                "or", "+" -> SnepsPath.Or(tail.map(::parsePath))
+                "and", "&" -> SnepsPath.And(tail.map(::parsePath))
                 "not" -> SnepsPath.Not(parsePath(tail.first()))
-                "relative-complement" -> SnepsPath.RelativeComplement(parsePath(tail[0]), parsePath(tail[1]))
+                "relative-complement", "-" -> SnepsPath.RelativeComplement(parsePath(tail[0]), parsePath(tail[1]))
                 "irreflexive-restrict" -> SnepsPath.IrreflexiveRestrict(parsePath(tail.first()))
+                "exception" -> SnepsPath.RelativeComplement(parsePath(tail[0]), parsePath(tail[1]))
+                "asserted" -> SnepsPath.Compose(tail.map(::parsePath)) // asserted marker — path semantics handled by evaluator
                 "domain-restrict" -> SnepsPath.DomainRestrict(parsePath((tail[0] as SExpression.ListValue).values[0]), NodeId((tail[0] as SExpression.ListValue).values[1].symbolOrText()), parsePath(tail[1]))
                 "range-restrict" -> SnepsPath.RangeRestrict(parsePath(tail[0]), parsePath((tail[1] as SExpression.ListValue).values[0]), NodeId((tail[1] as SExpression.ListValue).values[1].symbolOrText()))
                 else -> SnepsPath.Compose(expression.values.map(::parsePath))
@@ -156,6 +164,7 @@ class FullSnepsUlParser(private val source: String) {
             if (head != null) SnepsUlExpression.CommandCall(head, expression.values.drop(1).map(::toExpression))
             else SnepsUlExpression.NodeSet(expression.values.map(::toExpression))
         }
+        is SExpression.Quoted -> toExpression(expression.value)
     }
 
     private fun SExpression.symbol(): String? = (this as? SExpression.Symbol)?.value
@@ -163,11 +172,13 @@ class FullSnepsUlParser(private val source: String) {
         is SExpression.Symbol -> value
         is SExpression.Text -> value
         is SExpression.ListValue -> values.joinToString(prefix = "(", postfix = ")") { render(it) }
+        is SExpression.Quoted -> "'" + render(value)
     }
 
     private fun render(expression: SExpression): String = when (expression) {
         is SExpression.Symbol -> expression.value
         is SExpression.Text -> "\"${expression.value}\""
         is SExpression.ListValue -> expression.values.joinToString(prefix = "(", postfix = ")") { render(it) }
+        is SExpression.Quoted -> "'" + render(expression.value)
     }
 }

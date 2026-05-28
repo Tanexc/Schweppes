@@ -15,7 +15,7 @@ class RootComponent(
     val childStack = childStack(
         source = navigation,
         serializer = Config.serializer(),
-        initialConfiguration = Config.Redactor,
+        initialConfiguration = Config.SnepsWorkbench,
         handleBackButton = true,
         childFactory = { config, context ->
             Child.create(

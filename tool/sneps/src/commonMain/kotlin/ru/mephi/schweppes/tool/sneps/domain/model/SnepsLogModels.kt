@@ -24,19 +24,28 @@ sealed interface SnepsLogCommand {
     data class AskWh(val wff: SnepsLogWff, val askNot: Boolean = false) : SnepsLogCommand
 
     @Serializable
+    data class AskWhNot(val wff: SnepsLogWff) : SnepsLogCommand
+
+    @Serializable
+    data class Activate(val wff: SnepsLogWff) : SnepsLogCommand
+
+    @Serializable
+    data class ActivateBang(val wff: SnepsLogWff) : SnepsLogCommand
+
+    @Serializable
+    data object ClearInfer : SnepsLogCommand
+
+    @Serializable
+    data object ClearKb : SnepsLogCommand
+
+    @Serializable
     data class DefineFrame(val name: String, val relations: List<String>, val gloss: String? = null) : SnepsLogCommand
 
     @Serializable
     data class DefinePath(val relation: String, val path: SnepsPath) : SnepsLogCommand
 
     @Serializable
-    data class SetMode(val mode: SnepsLogMode, val preserveRelations: Boolean = false) : SnepsLogCommand
-
-    @Serializable
-    data class Load(val filePath: String) : SnepsLogCommand
-
-    @Serializable
-    data object ClearKb : SnepsLogCommand
+    data class DescribeTerms(val patterns: List<String> = emptyList()) : SnepsLogCommand
 
     @Serializable
     data object ListTerms : SnepsLogCommand
@@ -45,13 +54,46 @@ sealed interface SnepsLogCommand {
     data object ListWffs : SnepsLogCommand
 
     @Serializable
-    data object ListContexts : SnepsLogCommand
+    data class SetContext(val contextName: String) : SnepsLogCommand
+
+    @Serializable
+    data class AddToContext(val contextName: String, val wff: SnepsLogWff) : SnepsLogCommand
+
+    @Serializable
+    data class RemoveFromContext(val contextName: String, val wff: SnepsLogWff) : SnepsLogCommand
+
+    @Serializable
+    data class SetDefaultContext(val contextName: String) : SnepsLogCommand
+
+    @Serializable
+    data class SetMode(val mode: SnepsLogMode, val preserveRelations: Boolean = false) : SnepsLogCommand
+
+    @Serializable
+    data object SetMode1 : SnepsLogCommand
+
+    @Serializable
+    data object SetMode2 : SnepsLogCommand
+
+    @Serializable
+    data object SetMode3 : SnepsLogCommand
 
     @Serializable
     data class Show(val patterns: List<SnepsLogWff> = emptyList()) : SnepsLogCommand
 
     @Serializable
     data class Perform(val act: SnepsLogWff) : SnepsLogCommand
+
+    @Serializable
+    data object Normal : SnepsLogCommand
+
+    @Serializable
+    data object Expert : SnepsLogCommand
+
+    @Serializable
+    data object Unlabeled : SnepsLogCommand
+
+    @Serializable
+    data class Load(val filePath: String) : SnepsLogCommand
 
     @Serializable
     data class RawSnepsUl(val source: String) : SnepsLogCommand

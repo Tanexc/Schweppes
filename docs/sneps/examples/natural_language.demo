@@ -1,0 +1,29 @@
+# Natural Language Processing Demo
+# Demonstrates GATN parser and natural language understanding
+
+# This demo shows how the system can parse and understand natural language
+# using the Generalized Augmented Transition Network (GATN) parser
+
+# Example sentences that the system can understand:
+# "John runs quickly"
+# "The cat chases the mouse"
+# "Mary gives the book to John"
+# "What does John do?"
+# "Who runs quickly?"
+
+# The GATN parser will analyze these sentences and convert them
+# into semantic representations that can be processed by the SNePS engine
+
+# After parsing, the system can:
+# - Extract entities (John, Mary, cat, mouse, book)
+# - Identify actions (runs, chases, gives)
+# - Understand relationships (subject-verb-object)
+# - Handle questions and queries
+
+# The parsed structures can then be used to:
+# - Assert new facts in the knowledge base
+# - Answer questions based on existing knowledge
+# - Generate natural language responses
+
+# This demo integrates the SNaLPS (Semantic Network Language Processing System)
+# capabilities with the core SNePS reasoning engine

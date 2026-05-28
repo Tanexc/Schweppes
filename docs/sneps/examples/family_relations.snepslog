@@ -1,0 +1,41 @@
+# Family Relations Demo
+# Demonstrates basic family relationships and inheritance
+
+mode 1
+
+# Define basic relations
+define relation parent "Parent relationship"
+define relation child "Child relationship"
+define relation sibling "Sibling relationship"
+define relation spouse "Spouse relationship"
+
+# Define family members
+assert parent(John, Mary)
+assert parent(John, Bob)
+assert parent(Susan, Mary)
+assert parent(Susan, Bob)
+assert spouse(John, Susan)
+
+# Query family relationships
+ask parent(John, x)
+ask child(x, John)
+ask sibling(Mary, Bob)
+
+# Define and use paths
+define path grandparent (compose parent parent)
+ask grandparent(x, Mary)
+
+# Define frames for more structured data
+define frame Person with slots name age occupation
+define frame Family with slots parents children
+
+assert Person(name John, age 45, occupation Engineer)
+assert Person(name Susan, age 42, occupation Teacher)
+assert Person(name Mary, age 20, occupation Student)
+assert Person(name Bob, age 18, occupation Student)
+
+assert Family(parents {John Susan}, children {Mary Bob})
+
+# Query frame instances
+ask Person(name x, age y, occupation z)
+ask Family(parents x, children y)

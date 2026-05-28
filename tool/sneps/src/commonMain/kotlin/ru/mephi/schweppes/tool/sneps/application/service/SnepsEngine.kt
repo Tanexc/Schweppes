@@ -122,16 +122,45 @@ class SnepsEngine {
         currentContext = context
     }
 
+    fun setCurrentContext(name: String) {
+        val context = ContextName(name)
+        if (context !in contexts) {
+            contexts[context] = NetworkContext(context)
+        }
+        currentContext = context
+    }
+
     fun addToContext(name: String, nodes: Set<NodeId>) {
         val context = ContextName(name)
         val old = contexts[context] ?: NetworkContext(context)
         contexts[context] = old.copy(hypotheses = old.hypotheses + nodes)
     }
 
+    fun addToContext(name: String, atom: Atom) {
+        val context = ContextName(name)
+        val nodeId = findOrCreateNodeForAtom(atom)
+        val old = contexts[context] ?: NetworkContext(context)
+        contexts[context] = old.copy(hypotheses = old.hypotheses + nodeId)
+    }
+
     fun removeFromContext(name: String, nodes: Set<NodeId>) {
         val context = ContextName(name)
         val old = contexts[context] ?: return
         contexts[context] = old.copy(hypotheses = old.hypotheses - nodes)
+    }
+
+    fun removeFromContext(name: String, atom: Atom) {
+        val context = ContextName(name)
+        val nodeId = findNodeForAtom(atom)
+        if (nodeId != null) {
+            val old = contexts[context] ?: return
+            contexts[context] = old.copy(hypotheses = old.hypotheses - nodeId)
+        }
+    }
+
+    fun clearInferenceCache() {
+        // Clear derived facts cache
+        derivedFacts.clear()
     }
 
     fun baseNode(name: String): SemanticNode = nodes.getOrPut(NodeId(name)) {
@@ -205,6 +234,22 @@ class SnepsEngine {
         assertedFacts.add(atom)
     }
 
+    private fun findOrCreateNodeForAtom(atom: Atom): NodeId {
+        // For now, create a simple molecular node representing the atom
+        val node = build(mapOf(atom.predicate to atom.arguments.map { it.render() }.toSet()))
+        return node.id
+    }
+
+    private fun findNodeForAtom(atom: Atom): NodeId? {
+        // Try to find an existing node that represents this atom
+        // This is a simplified implementation - in a real system, we'd need proper indexing
+        return nodes.values.firstOrNull { node ->
+            node.outgoing.any { (relation, targets) ->
+                relation.value == atom.predicate && targets.size == atom.arguments.size
+            }
+        }?.id
+    }
+
     fun addRule(rule: Rule) {
         rules.add(rule)
     }
@@ -247,6 +292,21 @@ class SnepsEngine {
                         RuleKind.AndEntailment -> rule.consequents
                         RuleKind.OrEntailment -> rule.consequents
                         RuleKind.NumericalEntailment -> if ((rule.threshold ?: rule.antecedents.size) <= rule.antecedents.size) rule.consequents else emptyList()
+                        RuleKind.AndOrEntailment -> {
+                            val min = rule.threshold ?: 1
+                            val max = rule.threshold ?: rule.antecedents.size
+                            val satisfiedCount = rule.antecedents.count { antecedent ->
+                                facts.any { fact -> Unifier.unify(substitution.apply(antecedent), fact) != null }
+                            }
+                            if (satisfiedCount in min..max) rule.consequents else emptyList()
+                        }
+                        RuleKind.ThresholdEntailment -> {
+                            val threshold = rule.threshold ?: rule.antecedents.size
+                            val satisfiedCount = rule.antecedents.count { antecedent ->
+                                facts.any { fact -> Unifier.unify(substitution.apply(antecedent), fact) != null }
+                            }
+                            if (satisfiedCount >= threshold) rule.consequents else emptyList()
+                        }
                     }
                     for (consequent in consequents.map(substitution::apply)) {
                         if (all.add(consequent)) changed = true

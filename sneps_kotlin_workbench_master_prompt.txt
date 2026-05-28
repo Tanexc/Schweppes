@@ -1,0 +1,1103 @@
+МАСТЕР-ПРОМТ ДЛЯ ИИ-АГЕНТА: SNePS Kotlin Workbench
+
+Ты работаешь как автономный ИИ-агент-разработчик внутри локального репозитория Kotlin / Kotlin Multiplatform / Compose Desktop проекта.
+
+Главная цель: превратить текущий частичный Kotlin-порт SNePS в полноценное удобное приложение для кафедры, которое покрывает функциональность SNePS2 / SNePS 2.7 из исходников https://github.com/SNePS/SNePS2, интегрирует backend-модуль SNePS с UI, добавляет полноценную визуализацию семантических сетей, ручное редактирование графа, консоль SNePSUL/SNePSLOG, импорт/экспорт, replay demo-файлов, трассировку вывода и документацию для использования в вузе.
+
+Работай не как “написать пример”, а как “довести продукт до состояния, когда им реально можно пользоваться на кафедре для лабораторных, демонстраций, исследований и дальнейшей разработки”.
+
+================================================================================
+0. ВАЖНЫЕ ОГРАНИЧЕНИЯ ОКРУЖЕНИЯ
+================================================================================
+
+На компьютере, где будет выполняться этот промт, может не быть установленной Java, Kotlin, Gradle, JDK или корректно настроенного окружения сборки.
+
+Поэтому:
+
+1. Главная задача — писать и править исходный код, структуру проекта, документацию и тесты.
+2. Не делай выполнение сборки обязательным условием продолжения работы.
+3. Если Java/Gradle/Kotlin уже доступны в окружении — можно попробовать запустить проверки.
+4. Если запуск не получается из-за отсутствия runtime, JDK, Gradle, Kotlin, прав доступа, сети или зависимостей — не останавливайся и не пытайся бесконечно чинить окружение. Продолжай писать код.
+5. Новые системные зависимости не должны быть обязательными.
+6. Не завязывай реализацию на локальные абсолютные пути.
+7. Не используй жёсткие пути вида /home/..., /mnt/data/..., C:\..., D:\...
+8. Все пути ищи относительно текущего корня репозитория.
+9. Если нужные исходники SNePS2 не лежат рядом с проектом, ищи их по имени в доступном дереве файлов. Если не нашёл — продолжай работу по имеющейся Kotlin-реализации и официальной структуре SNePS2, а в финальном отчёте явно укажи, что локальный архив SNePS2 не был найден.
+
+Разрешённая стратегия проверки:
+
+1. Сначала вноси кодовые изменения.
+2. Потом сделай статическую проверку:
+   - проверь package names;
+   - проверь imports;
+   - проверь отсутствующие классы;
+   - проверь соответствие commonMain/desktopMain;
+   - проверь, что DTO не зависят от UI;
+   - проверь, что domain не зависит от Compose.
+3. Если есть возможность — попробуй выполнить:
+   - ./gradlew :tool:sneps:desktopTest
+   - ./gradlew :tool:sneps:compileKotlinDesktop
+   - ./gradlew check
+   - ./gradlew desktopRun -DmainClass=<найденный mainClass> --quiet
+4. Если Gradle/JDK отсутствуют или команды не запускаются — не устанавливай ничего насильно, а зафиксируй:
+   - какие команды подготовлены;
+   - почему они не были запущены;
+   - какие файлы были изменены;
+   - что нужно проверить на машине с установленным окружением.
+
+Не трать основное время на установку окружения. Цель — максимально полно подготовить кодовую базу.
+
+================================================================================
+1. АВТОПОИСК ПРОЕКТА И ИСТОЧНИКОВ
+================================================================================
+
+Не используй заранее заданные абсолютные директории. Сам найди структуру проекта.
+
+Сначала определи корень репозитория:
+1. Найди settings.gradle.kts.
+2. Если его нет — найди верхний build.gradle.kts.
+3. Если есть несколько Gradle-модулей — выбери общий корень.
+4. Зафиксируй найденную структуру в документации.
+
+Найди backend SNePS-модуль по признакам:
+- каталог tool/sneps;
+- package с sneps;
+- классы SnepsEngine, SnepsScriptRunner, SExpressionParser, SnepsLogRunner, KnowledgeBase, SemanticNetwork, SnepsTool.
+
+Найди UI-модуль по признакам:
+- Compose Desktop;
+- Window;
+- Application;
+- MainKt;
+- desktopRun;
+- presentation;
+- screen;
+- component;
+- navigation.
+
+Найди материалы SNePS2:
+- SNePS2-master;
+- Sneps-2.7;
+- sneps;
+- snepslog;
+- snip;
+- snebr;
+- multi;
+- match;
+- nlint;
+- SnepsGUI;
+- JavaSnepsAPI;
+- demo;
+- Docs;
+- load-sneps.lisp;
+- sneps_config.lisp;
+- packages.lisp;
+- system.lisp.
+
+Если исходники SNePS2 не найдены локально, продолжай работу по текущей Kotlin-реализации и создай compatibility matrix с пометкой “требуется последующая сверка с локальным архивом SNePS2”.
+
+Официальные источники, на которые можно ориентироваться в документации:
+- https://github.com/SNePS/SNePS2
+- https://cse.buffalo.edu/sneps/Downloads/
+
+================================================================================
+2. ПЕРВИЧНАЯ ИНВЕНТАРИЗАЦИЯ
+================================================================================
+
+Перед реализацией создай или обнови документы:
+
+1. docs/sneps/MIGRATION_INVENTORY.md
+Включи:
+- найденный корень проекта;
+- найденные Gradle-модули;
+- найденный SNePS backend-модуль;
+- найденный UI-модуль;
+- найденные исходники SNePS2;
+- найденные demo-файлы;
+- найденные документы;
+- текущие Kotlin-классы SNePS;
+- какие подсистемы уже есть;
+- какие подсистемы отсутствуют;
+- какие проверки можно запускать в этом окружении;
+- какие проверки нельзя запускать из-за отсутствия Java/Kotlin/Gradle.
+
+2. docs/sneps/COMPATIBILITY_MATRIX.md
+Таблица:
+SNePS2 feature | Source/manual reference | Kotlin status | Backend tests | UI status | Notes
+
+3. docs/sneps/UI_INTEGRATION_PLAN.md
+Опиши:
+- какие экраны нужны;
+- какие use cases нужны;
+- какие DTO нужны;
+- как UI вызывает backend;
+- как обновляется граф;
+- как отображается журнал вывода;
+- как работает demo replay;
+- как работает ручное редактирование.
+
+4. docs/sneps/IMPLEMENTATION_PLAN.md
+Разбей работу на итерации:
+- backend core;
+- SNePSUL;
+- SNePSLOG;
+- SNIP;
+- SNeBR;
+- SNeRE;
+- SNaLPS/GATN;
+- import/export;
+- UI integration;
+- graph visualization;
+- tests;
+- docs.
+
+После инвентаризации не останавливайся. Продолжай реализацию.
+
+================================================================================
+3. АРХИТЕКТУРНЫЕ ПРАВИЛА
+================================================================================
+
+Соблюдай чистое разделение слоёв.
+
+Backend:
+- domain/model
+- domain/service
+- domain/port
+- application/service
+- application/parser
+- application/mapper
+- application/factory
+- infrastructure/adapter
+- infrastructure/import
+- infrastructure/export
+- infrastructure/serializer
+- infrastructure/demo
+- dto/request
+- dto/response
+- dto/graph
+- dto/command
+- dto/journal
+- dto/editor
+
+UI:
+- presentation/screen
+- presentation/component
+- presentation/panel
+- presentation/dialog
+- presentation/state
+- presentation/viewmodel
+- navigation
+
+Правила:
+1. Domain не зависит от UI.
+2. Domain не зависит от файловой системы.
+3. DTO не содержат бизнес-логику.
+4. UI вызывает application services/facade.
+5. commonMain не должен использовать JVM-only API.
+6. desktopMain может использовать файловую систему и desktop-specific код.
+7. Если проект KMP — не клади java.io.File в commonMain.
+8. Если нужен доступ к файлам — используй порт в commonMain и adapter в desktopMain.
+9. Не добавляй новые внешние зависимости без необходимости.
+10. Если добавляешь зависимость, делай это в стиле текущего проекта.
+11. Не ломай существующую точку входа приложения.
+12. Если UI ещё не готов, backend всё равно должен быть подключаем через application facade.
+
+================================================================================
+4. ЦЕЛЕВОЕ СОСТОЯНИЕ ПРОДУКТА
+================================================================================
+
+Нужно получить SNePS Workbench внутри существующего приложения.
+
+Пользователь должен уметь:
+1. Создать новую SNePS-сессию.
+2. Открыть JSON snapshot.
+3. Выполнять SNePSUL-команды.
+4. Выполнять SNePSLOG-команды.
+5. Загружать .demo-файлы SNePS2.
+6. Запускать demo целиком.
+7. Запускать demo пошагово.
+8. Видеть семантическую сеть как интерактивный граф.
+9. Кликать по узлам и видеть инспектор.
+10. Видеть тип узла: Base, Variable, Molecular, Pattern, Act.
+11. Видеть asserted/unasserted/derived status по контекстам.
+12. Видеть outgoing/incoming arcs.
+13. Видеть support sets.
+14. Видеть restriction sets.
+15. Видеть contradictions.
+16. Видеть culprit candidates.
+17. Выбирать culprit вручную.
+18. Создавать base nodes вручную.
+19. Создавать molecular nodes вручную.
+20. Создавать relation/arc labels.
+21. Создавать frame definitions.
+22. Создавать frame instances.
+23. Создавать ISA.
+24. Создавать instance-of.
+25. Создавать правила.
+26. Выполнять deduce/ask/askwh.
+27. Видеть inference journal.
+28. Выполнять SNeRE actions.
+29. Видеть SNeRE plan trace.
+30. Использовать SNaLPS/GATN foundation для простых natural language примеров.
+31. Сохранять сеть в JSON snapshot.
+32. Экспортировать DOT.
+33. Экспортировать GraphML.
+34. Экспортировать outnet-like format.
+35. Импортировать innet/outnet-like format, насколько поддержано.
+36. Использовать приложение в вузе без запуска Common Lisp SNePS.
+
+================================================================================
+5. BACKEND: SNePS CORE
+================================================================================
+
+Проверь текущий backend и доведи модели.
+
+Должны быть модели:
+1. SnepsNode:
+   - BaseNode;
+   - VariableNode;
+   - MolecularNode;
+   - PatternNode;
+   - ActNode;
+   - marker/interface для proposition node, если полезно.
+
+2. Relation / ArcLabel:
+   - name;
+   - converse relation support;
+   - predefined/user-defined marker.
+
+3. Wire:
+   - relation;
+   - target node set;
+   - stable ordering for structural equality.
+
+4. MolecularNode:
+   - outgoing wires;
+   - structural equality;
+   - uniqueness principle: если структура уже есть, новый узел не создаётся.
+
+5. Context:
+   - id/name;
+   - aliases;
+   - hypothesis set;
+   - asserted node set;
+   - restriction set;
+   - derived support links.
+
+6. KnowledgeBase:
+   - node registry;
+   - relation registry;
+   - context registry;
+   - path definitions;
+   - support index;
+   - incoming/outgoing arc indexes;
+   - command history;
+   - inference journal.
+
+7. Concept model:
+   - Concept;
+   - Intensional;
+   - extension computed from facts;
+   - concept must explicitly contain intensional;
+   - no hidden “description means intensional” ambiguity.
+
+8. Frames:
+   - FrameDefinition;
+   - FrameSlot;
+   - FrameInstance;
+   - Frame ISA;
+   - slot validation.
+
+9. Commands application API:
+   - resetnet;
+   - define;
+   - undefine;
+   - build;
+   - assert;
+   - add;
+   - activate;
+   - erase;
+   - find;
+   - findassert;
+   - deduce;
+   - deducetrue;
+   - deducefalse;
+   - deducewh;
+   - deducewhnot;
+   - describe;
+   - dump;
+   - show;
+   - define-path;
+   - undefine-path;
+   - set-context;
+   - set-default-context;
+   - add-to-context;
+   - remove-from-context;
+   - outnet;
+   - innet;
+   - demo;
+   - perform.
+
+Если команда частично поддержана:
+- сделай structured diagnostics;
+- не падай без сообщения;
+- добавь note в compatibility matrix;
+- добавь тест на supported часть.
+
+================================================================================
+6. SNePSUL PARSER/RUNNER
+================================================================================
+
+Расширь SExpressionParser / SnepsUlParser.
+
+Поддержать:
+1. Lisp-like syntax:
+   - parentheses;
+   - nested expressions;
+   - symbols;
+   - strings;
+   - numbers;
+   - comments;
+   - quoted forms, если встречаются в demo;
+   - tolerant whitespace.
+
+2. SNePSUL macros:
+   - $symbol;
+   - *symbol;
+   - #symbol;
+   - ?symbol;
+   - ! marker;
+   - relation-;
+   - + union;
+   - & intersection;
+   - - difference;
+   - = assignment, если поддержано в текущей command model.
+
+3. Context specs:
+   - omitted context;
+   - :context;
+   - :context <name>;
+   - :context all-hyps.
+
+4. Node sets:
+   - explicit sets;
+   - nested node set expressions;
+   - command-returned sets where practical.
+
+5. Path expressions:
+   - compose;
+   - converse;
+   - kstar;
+   - kplus;
+   - or;
+   - and;
+   - not;
+   - relative-complement;
+   - irreflexive-restrict;
+   - exception;
+   - domain-restrict;
+   - range-restrict;
+   - asserted marker.
+
+6. Demo commands:
+   - tolerate demo control commands;
+   - unknown demo commands should create warning, not crash.
+
+7. Diagnostics:
+   - line;
+   - column;
+   - command text;
+   - reason;
+   - severity.
+
+8. UI command result:
+   - outputs;
+   - errors;
+   - warnings;
+   - produced nodes;
+   - changed graph flag;
+   - journal events.
+
+================================================================================
+7. SNePSLOG PARSER/RUNNER
+================================================================================
+
+Добавь/расширь SNePSLOG compatibility layer.
+
+Поддержать:
+1. Modes:
+   - Mode 1;
+   - Mode 2;
+   - Mode 3;
+   - define-frame behavior for Mode 3.
+
+2. Commands:
+   - ask;
+   - askifnot;
+   - askwh;
+   - askwhnot;
+   - activate;
+   - activate!;
+   - clear-infer;
+   - clearkb;
+   - define-frame;
+   - define-path;
+   - describe-terms;
+   - list-terms;
+   - list-wffs;
+   - set-context;
+   - add-to-context;
+   - remove-from-context;
+   - set-default-context;
+   - set-mode-1;
+   - set-mode-2;
+   - set-mode-3;
+   - show;
+   - perform;
+   - normal/expert/unlabeled;
+   - load if filesystem layer exists.
+
+3. WFF grammar:
+   - atomic terms;
+   - infix predicates;
+   - negation;
+   - and/or;
+   - entailment;
+   - equivalence if practical;
+   - all;
+   - nexists;
+   - andor;
+   - thresh;
+   - wff names.
+
+4. Results:
+   - ask -> truth/result nodes;
+   - askwh -> substitutions;
+   - askifnot -> negative check;
+   - askwhnot -> negative substitutions.
+
+5. UI:
+   - console language switch: SNePSUL / SNePSLOG;
+   - mode switch visible;
+   - output formatting friendly.
+
+================================================================================
+8. SNIP INFERENCE ENGINE
+================================================================================
+
+Заменить или дополнить simple closure на SNIP-style agenda/channel/process foundation.
+
+Реализовать:
+1. Domain abstractions:
+   - SnipProcess;
+   - ProcessId;
+   - Channel;
+   - Request;
+   - Report;
+   - Substitution;
+   - RuleActivation;
+   - Agenda;
+   - ActiveConnectionGraph;
+   - InferenceTraceEvent.
+
+2. Inference:
+   - forward inference;
+   - backward inference;
+   - mixed where practical;
+   - recursion protection;
+   - depth limits;
+   - timeout/cancellation hooks.
+
+3. Rules:
+   - ant;
+   - &ant;
+   - cq;
+   - forall;
+   - restricted quantification;
+   - andor;
+   - thresh;
+   - numerical quantifiers where practical.
+
+4. Unification:
+   - variables;
+   - pattern nodes;
+   - molecular patterns;
+   - substitutions;
+   - cycle protection.
+
+5. Trace:
+   - request generated;
+   - report generated;
+   - rule matched;
+   - rule fired;
+   - subgoal created;
+   - cached answer used;
+   - recursion cutoff.
+
+6. Query outputs:
+   - deduce;
+   - deducetrue;
+   - deducefalse;
+   - deducewh;
+   - deducewhnot;
+   - ask;
+   - askwh.
+
+================================================================================
+9. PATH-BASED INFERENCE
+================================================================================
+
+Реализовать/расширить path-based inference.
+
+Path AST:
+- UnitPath;
+- ConversePath;
+- ComposePath;
+- KStarPath;
+- KPlusPath;
+- OrPath;
+- AndPath;
+- NotPath;
+- RelativeComplementPath;
+- IrreflexiveRestrictPath;
+- ExceptionPath;
+- DomainRestrictPath;
+- RangeRestrictPath;
+- AssertedMarkerPath.
+
+Должно работать:
+1. define-path.
+2. undefine-path.
+3. relation-.
+4. compose.
+5. converse.
+6. kstar.
+7. kplus.
+8. or/and/not.
+9. path evaluation.
+10. cycle-safe traversal.
+11. graph export with inferred path edges.
+
+================================================================================
+10. SNeBR BELIEF REVISION
+================================================================================
+
+Реализовать SNeBR foundation не как заглушку, а как рабочую подсистему.
+
+Нужно:
+1. Support sets:
+   - каждый derived node имеет support set;
+   - support сохраняется в inference reports.
+
+2. Contradiction model:
+   - explicit contradiction;
+   - negation representations;
+   - conflicting hypotheses.
+
+3. Restriction sets:
+   - хранить наборы гипотез, приводящие к contradiction;
+   - связывать с context.
+
+4. Culprit candidates:
+   - вычислять возможные виновные гипотезы;
+   - ranking strategy: newest hypothesis, user asserted, least supported, manual selection.
+
+5. Disbelief propagation:
+   - при удалении culprit пересчитать affected derived nodes;
+   - убрать/пометить выводы, которые больше не supported;
+   - сохранить журнал.
+
+6. UI integration:
+   - contradictions panel;
+   - culprit candidates;
+   - support explanation;
+   - resolve buttons.
+
+================================================================================
+11. SNeRE RATIONAL ENGINE
+================================================================================
+
+Реализовать SNeRE execution cycle.
+
+Primitive actions:
+- believe;
+- disbelieve;
+- achieve;
+- do-one;
+- do-all;
+- snsequence;
+- snif;
+- sniterate;
+- withsome;
+- withall;
+- say.
+
+Также:
+1. User-defined primitive actions through safe registry.
+2. attach-primaction through Kotlin function registry.
+3. Complex acts through plans.
+4. Goals through goal-plan propositions.
+5. Preconditions.
+6. Effects.
+7. Acting during inference where practical.
+8. Plan trace.
+9. UI panel for SNeRE trace.
+
+================================================================================
+12. SNaLPS / GATN FOUNDATION
+================================================================================
+
+Реализовать практически полезный foundation.
+
+Нужно:
+1. GATN model:
+   - Grammar;
+   - State;
+   - Arc;
+   - ArcType;
+   - Test;
+   - Action;
+   - PreAction;
+   - TerminalAction;
+   - ParseTree.
+
+2. Lexicon:
+   - lexical entries;
+   - load lexicon files if filesystem layer exists;
+   - simple morphology.
+
+3. Parser:
+   - parse input sentence;
+   - generate parse tree;
+   - run semantic actions;
+   - build/assert SNePS nodes.
+
+4. Surface generation:
+   - natural-language gloss for node;
+   - integrate with describe/surface.
+
+5. UI:
+   - natural language input panel;
+   - parse tree view;
+   - semantic action log;
+   - generated SNePS network.
+
+Если полная SNaLPS из SNePS2 слишком большая:
+- реализуй compatible foundation;
+- поддержи простые примеры;
+- создай roadmap и compatibility tests.
+
+================================================================================
+13. IMPORT / EXPORT
+================================================================================
+
+Реализовать import/export.
+
+1. JSON snapshot:
+   - versioned schema;
+   - nodes;
+   - relations;
+   - arcs;
+   - contexts;
+   - supports;
+   - restrictions;
+   - path definitions;
+   - SNePSLOG frames;
+   - UI layout.
+
+2. DOT export:
+   - all graph;
+   - selected subgraph;
+   - inferred vs asserted edges;
+   - support edges;
+   - context filtering.
+
+3. GraphML export.
+
+4. outnet/innet:
+   - максимально совместимый SNePS2-like format;
+   - если 1-в-1 невозможно, сделать migration-friendly format;
+   - добавить docs/sneps/OUTNET_COMPATIBILITY.md.
+
+5. Demo import:
+   - .demo;
+   - .snepsul;
+   - .snepslog.
+
+6. UI menu:
+   - Open Demo;
+   - Open Snapshot;
+   - Save Snapshot;
+   - Export DOT;
+   - Export GraphML;
+   - Export Session Report.
+
+================================================================================
+14. UI INTEGRATION
+================================================================================
+
+Встроить backend в существующий UI.
+
+Сначала найди UI-архитектуру:
+- Compose Desktop или нет;
+- navigation;
+- state management;
+- existing screens;
+- existing modules.
+
+Добавь раздел: SNePS Workbench
+
+Минимальный layout:
+
+┌─────────────────────────────────────────────────────────────┐
+│ Toolbar: New/Open/Save/Run/Demo/Export/Mode/Context          │
+├───────────────┬───────────────────────────────┬─────────────┤
+│ Left panel    │ Center graph canvas            │ Right panel │
+│ sessions      │ semantic graph                 │ inspector   │
+│ contexts      │ zoom/pan/select                │ frames      │
+│ relations     │ layout controls                │ supports    │
+├───────────────┴───────────────────────────────┴─────────────┤
+│ Bottom: Console | Inference Journal | SNeRE | SNeBR | Demo   │
+└─────────────────────────────────────────────────────────────┘
+
+Добавить компоненты:
+1. SnepsWorkbenchScreen.
+2. SnepsToolbar.
+3. SnepsGraphCanvas.
+4. SnepsNodeInspectorPanel.
+5. SnepsFrameEditorPanel.
+6. SnepsRelationEditorPanel.
+7. SnepsContextPanel.
+8. SnepsConsolePanel.
+9. SnepsInferenceJournalPanel.
+10. SnepsBeliefRevisionPanel.
+11. SnepsRationalEnginePanel.
+12. SnepsDemoReplayPanel.
+13. SnepsNaturalLanguagePanel.
+14. SnepsExportDialog.
+
+Если UI невозможно проверить из-за отсутствия Java/Gradle:
+- всё равно создай код компонентов;
+- всё равно свяжи их через application facade;
+- в финальном отчёте напиши, что runtime verification не запускалась.
+
+================================================================================
+15. GRAPH VISUALIZATION
+================================================================================
+
+Визуализация — ключевая ценность проекта.
+
+Сделай graph canvas.
+
+Node styles:
+1. BaseNode — круг.
+2. VariableNode — ромб/пунктир.
+3. MolecularNode — прямоугольник со скруглением.
+4. PatternNode — пунктирная рамка.
+5. ActNode — выделенный стиль.
+6. Asserted propositions — жирная рамка.
+7. Derived propositions — отдельный стиль.
+8. Contradictory nodes — красная подсветка.
+9. Selected node — акцент.
+
+Edge styles:
+1. Explicit arcs — обычная линия.
+2. Inferred arcs — пунктир.
+3. Support edges — тонкая линия.
+4. Context edges — отдельный фильтр/цвет.
+5. Path-inferred — отдельный стиль.
+6. Labels visible.
+
+Interaction:
+1. zoom;
+2. pan;
+3. select node;
+4. select edge;
+5. drag node;
+6. search node;
+7. filter by relation;
+8. filter by context;
+9. show asserted only;
+10. show inferred only;
+11. show support graph;
+12. expand/collapse neighborhood;
+13. focus selected node.
+
+Если нет graph library:
+- реализуй minimal Compose Canvas graph renderer;
+- simple force-directed или radial layout;
+- layout state хранить в UI state;
+- не пересчитывать layout на каждую recomposition.
+
+================================================================================
+16. MANUAL GRAPH EDITING
+================================================================================
+
+Добавь ручное редактирование:
+1. Add base node.
+2. Add relation.
+3. Add molecular node.
+4. Add ISA.
+5. Add instance-of.
+6. Add frame.
+7. Add frame instance.
+8. Add rule.
+9. Delete/unassert.
+10. Optional undo/redo through command history.
+
+UI должен позволять собрать LMS-пример без ручного ввода команд.
+
+================================================================================
+17. DEMO CORPUS COMPATIBILITY
+================================================================================
+
+Сделай demo corpus infrastructure.
+
+1. Найди все .demo-файлы, если локальные исходники SNePS2 доступны.
+2. Создай SnepsDemoCorpusTest или аналогичный test/foundation.
+3. Классифицируй результат:
+   - PASS;
+   - PARSER_UNSUPPORTED;
+   - COMMAND_UNSUPPORTED;
+   - INFERENCE_MISMATCH;
+   - OUTPUT_MISMATCH;
+   - RUNTIME_ERROR.
+4. Создай docs/sneps/DEMO_COMPATIBILITY_REPORT.md.
+5. Для UI:
+   - demo browser;
+   - demo status;
+   - replay controls.
+
+Если demo-файлы не найдены:
+- создай инфраструктуру;
+- добавь несколько локальных example demo;
+- в отчёте укажи, что legacy corpus нужно подключить отдельно.
+
+================================================================================
+18. TESTS
+================================================================================
+
+Добавь/обнови тесты.
+
+Минимальный набор:
+1. SnepsCoreTest:
+   - base nodes;
+   - molecular node uniqueness;
+   - assert/build/add;
+   - context assertion.
+
+2. SnepsUlParserTest:
+   - define/assert/build/find/deduce;
+   - variables $, *, ?, #;
+   - path expressions.
+
+3. SnepsLogParserTest:
+   - ask;
+   - askwh;
+   - all;
+   - andor;
+   - thresh;
+   - define-frame;
+   - modes.
+
+4. SnipInferenceTest:
+   - ant;
+   - &ant;
+   - forall;
+   - recursive rule;
+   - substitutions;
+   - deducewh.
+
+5. PathInferenceTest:
+   - compose;
+   - converse;
+   - kstar;
+   - kplus;
+   - define-path.
+
+6. SnebrTest:
+   - support sets;
+   - contradiction;
+   - culprit candidates;
+   - disbelief propagation.
+
+7. SnereTest:
+   - say;
+   - believe/disbelieve;
+   - snsequence;
+   - achieve;
+   - precondition/effect.
+
+8. SnalpsTest:
+   - simple grammar parse;
+   - parse tree;
+   - semantic action.
+
+9. ImportExportTest:
+   - JSON round trip;
+   - DOT export;
+   - GraphML export;
+   - outnet-like export.
+
+10. UI state tests if practical:
+   - state reducer;
+   - view model;
+   - command execution updates graph state.
+
+Если тесты нельзя запустить из-за отсутствия Java/Gradle:
+- всё равно создай тестовые файлы;
+- в финальном отчёте напиши команды для последующего запуска.
+
+================================================================================
+19. EXAMPLES
+================================================================================
+
+Добавь примеры:
+
+1. LMS example:
+   - Person/User/Student/Teacher/Course/Lecture;
+   - ISA;
+   - instance-of;
+   - frame ЗаписанНаКурс;
+   - frame ВедетКурс;
+   - frame СодержитЛекцию;
+   - frame ISA УчастиеВКурсе;
+   - deduce Анна Пользователь/Лицо;
+   - frame instance R2 УчастиеВКурсе.
+
+2. Classic mammals example:
+   - Greek -> Human -> Mammal;
+   - Pig -> Mammal;
+   - Aristotle Greek;
+   - Ivan Human;
+   - Hryu Pig;
+   - check Mammal.
+
+3. Rule example:
+   - all humans are mortal;
+   - Socrates human;
+   - deduce Socrates mortal.
+
+4. SNeRE example:
+   - say Hello;
+   - greet person plan;
+   - perform greet.
+
+5. SNeBR example:
+   - conflicting facts;
+   - contradiction;
+   - culprit.
+
+6. SNePSLOG example:
+   - define-frame;
+   - assert wffs;
+   - askwh.
+
+Примеры должны быть:
+- в docs/examples;
+- в test resources, если структура проекта позволяет;
+- доступны из demo replay.
+
+================================================================================
+20. DOCUMENTATION
+================================================================================
+
+Создай/обнови:
+1. docs/sneps/README.md
+2. docs/sneps/USER_GUIDE.md
+3. docs/sneps/TEACHER_GUIDE.md
+4. docs/sneps/DEVELOPER_GUIDE.md
+5. docs/sneps/SNEPS_COMPATIBILITY.md
+6. docs/sneps/SNEPSUL_GRAMMAR.md
+7. docs/sneps/SNEPSLOG_GRAMMAR.md
+8. docs/sneps/VISUALIZATION_GUIDE.md
+9. docs/sneps/MIGRATION_GUIDE.md
+10. docs/sneps/ROADMAP.md
+11. docs/sneps/ENVIRONMENT_LIMITATIONS.md
+
+ENVIRONMENT_LIMITATIONS.md обязательно должен описывать:
+- проект можно править без установленной Java/Kotlin;
+- для проверки нужен JDK/Gradle;
+- какие команды запускать на машине с окружением;
+- что делать, если Gradle wrapper отсутствует;
+- как отличить ошибку кода от ошибки окружения.
+
+================================================================================
+21. STATIC CHECKLIST BEFORE FINAL
+================================================================================
+
+Если сборка недоступна, обязательно сделай статическую проверку:
+
+1. Нет очевидных unresolved imports.
+2. Все новые классы лежат в правильные package.
+3. Имена файлов соответствуют top-level classes там, где это принято.
+4. commonMain не использует java.io.File, Swing, AWT, JVM-only API.
+5. desktopMain может использовать файловую систему.
+6. DTO serializable, если используется kotlinx.serialization.
+7. UI state immutable.
+8. UI не вызывает domain internals напрямую.
+9. Backend application facade существует.
+10. Документация содержит команды для проверки.
+11. Compatibility matrix обновлена.
+12. Нет абсолютных путей в коде и документации.
+13. Нет утверждения “тесты прошли”, если они не запускались.
+
+================================================================================
+22. OPTIONAL RUNTIME CHECKS
+================================================================================
+
+Если окружение позволяет, выполни:
+
+./gradlew :tool:sneps:desktopTest
+./gradlew :tool:sneps:compileKotlinDesktop
+./gradlew check
+./gradlew desktopRun -DmainClass=<найденный mainClass> --quiet
+
+Если команды не работают из-за отсутствия Java/Kotlin/Gradle:
+- не устанавливай окружение насильно;
+- не прекращай работу;
+- укажи это в финальном отчёте.
+
+Если команды работают и падают из-за ошибок кода:
+- исправь ошибки;
+- повтори проверку;
+- зафиксируй результат.
+
+================================================================================
+23. FINAL REPORT
+================================================================================
+
+После выполнения верни отчёт:
+
+1. Что найдено в проекте.
+2. Какие SNePS2-источники найдены или не найдены.
+3. Что изменено по backend.
+4. Что изменено по UI.
+5. Какие команды SNePSUL поддержаны.
+6. Какие команды SNePSLOG поддержаны.
+7. Что реализовано по SNIP.
+8. Что реализовано по SNeBR.
+9. Что реализовано по SNeRE.
+10. Что реализовано по SNaLPS/GATN.
+11. Что реализовано по визуализации.
+12. Что реализовано по ручному редактированию.
+13. Что реализовано по import/export.
+14. Какие тесты добавлены.
+15. Какие проверки реально запускались.
+16. Какие проверки не запускались из-за отсутствия Java/Kotlin/Gradle.
+17. Какие команды нужно запустить на машине с окружением.
+18. Где лежит документация.
+19. Какие compatibility gaps остались.
+20. Что делать следующей итерацией.
+
+Финал не должен содержать ложных утверждений вроде:
+- “проект собирается”, если сборка не запускалась;
+- “тесты прошли”, если тесты не запускались;
+- “полная совместимость SNePS2”, если demo corpus не прогонялся.
+
+Пиши честно:
+- “Код подготовлен, runtime verification не выполнена из-за отсутствия окружения”.
+- “Сборка не запускалась, команды для проверки указаны”.
+- “Совместимость с legacy demo corpus требует запуска на машине с JDK/Gradle и локальными исходниками SNePS2”.
+
+Начинай с инвентаризации, затем реализуй backend gaps, затем UI-интеграцию, затем визуализацию, затем тесты, затем документацию. Не останавливайся после плана — выполняй изменения в коде.

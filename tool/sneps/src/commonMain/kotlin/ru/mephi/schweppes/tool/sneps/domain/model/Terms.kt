@@ -78,7 +78,9 @@ data class Rule(
 enum class RuleKind {
     AndEntailment,
     OrEntailment,
-    NumericalEntailment
+    NumericalEntailment,
+    AndOrEntailment,
+    ThresholdEntailment
 }
 
 @Serializable

@@ -18,5 +18,6 @@ class DemoReplayService(private val runner: SnepsScriptRunner) {
         is SExpression.Symbol -> expression.value
         is SExpression.Text -> "\"${expression.value}\""
         is SExpression.ListValue -> expression.values.joinToString(prefix = "(", postfix = ")") { render(it) }
+        is SExpression.Quoted -> "'" + render(expression.value)
     }
 }

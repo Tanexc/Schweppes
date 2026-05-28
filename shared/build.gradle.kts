@@ -14,6 +14,7 @@ kotlin {
             api(projects.feature.manual)
             api(projects.feature.redactor)
             api(projects.feature.settings)
+            api(projects.feature.snepsworkbench)
 
             implementation(libs.compose.components.resources)
             implementation(libs.compose.foundation)

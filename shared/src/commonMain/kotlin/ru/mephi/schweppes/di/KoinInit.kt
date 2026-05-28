@@ -7,6 +7,7 @@ import ru.mephi.schweppes.core.database.databaseModule
 import ru.mephi.schweppes.feature.manual.manualModule
 import ru.mephi.schweppes.feature.redactor.redactorModule
 import ru.mephi.schweppes.feature.settings.settingsModule
+import ru.mephi.schweppes.feature.snepsworkbench.snepsWorkbenchModule
 
 fun initKoin(appDeclaration: KoinAppDeclaration = {}) {
     startKoin {
@@ -17,6 +18,7 @@ fun initKoin(appDeclaration: KoinAppDeclaration = {}) {
             redactorModule,
             manualModule,
             settingsModule,
+            snepsWorkbenchModule,
         )
     }
 }

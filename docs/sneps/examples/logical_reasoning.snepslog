@@ -1,0 +1,81 @@
+# Logical Reasoning Demo
+# Demonstrates inference rules and logical reasoning
+
+mode 3
+
+# Define basic logical relations
+define relation implies "Logical implication"
+define relation and "Logical conjunction"
+define relation or "Logical disjunction"
+define relation not "Logical negation"
+
+# Define inference rules
+# Modus Ponens: If P implies Q, and P is true, then Q is true
+assert implies(
+    and(implies(P, Q), P),
+    Q
+)
+
+# Transitivity: If P implies Q and Q implies R, then P implies R
+assert implies(
+    and(implies(P, Q), implies(Q, R)),
+    implies(P, R)
+)
+
+# Define some facts
+assert implies(Raining, WetGround)
+assert implies(WetGround, Slippery)
+assert Raining
+
+# The system should deduce WetGround and Slippery
+ask WetGround
+ask Slippery
+
+# Test transitivity - should deduce implies(Raining, Slippery)
+ask implies(Raining, Slippery)
+
+# Define more complex logical constructs
+define relation forall "Universal quantification"
+define relation exists "Existential quantification"
+
+# Example: All humans are mortal, Socrates is human, therefore Socrates is mortal
+assert forall(x, implies(Human(x), Mortal(x)))
+assert Human(Socrates)
+
+# Should deduce Mortal(Socrates)
+ask Mortal(Socrates)
+
+# Define mathematical relations
+define relation equals "Equality relation"
+define relation plus "Addition"
+define relation times "Multiplication"
+
+# Basic arithmetic facts
+assert equals(plus(2, 2), 4)
+assert equals(times(3, 4), 12)
+assert equals(plus(x, 0), x)
+
+# Query arithmetic
+ask equals(plus(2, 2), y)
+ask equals(times(3, 4), z)
+
+# Define path-based reasoning
+define path transitive-implication (compose implies implies)
+
+# Should find that Raining implies Slippery through transitive-implication path
+ask transitive-implication(Raining, Slippery)
+
+# Demonstrate belief revision with contradictory information
+assert not(Slippery)  # This creates a contradiction
+
+# The system should handle the contradiction through belief revision
+ask Slippery
+
+# Define frame for logical proofs
+define frame Proof with slots premises conclusion rule
+
+assert Proof(premises {Raining implies(WetGround)}, conclusion WetGround, rule ModusPonens)
+assert Proof(premises {WetGround implies(Slippery)}, conclusion Slippery, rule ModusPonens)
+
+# Query proof structures
+ask Proof(premises x, conclusion y, rule z)

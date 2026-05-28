@@ -21,8 +21,28 @@ class SnepsLogRunner(private val engine: SnepsEngine) {
         }
         is SnepsLogCommand.Ask -> translate(command.wff).flatMap { engine.deduce(it, command.positiveLimit) }.map { it.render() }
         is SnepsLogCommand.AskIfNot -> translate(command.wff).map { it.copy(positive = false) }.flatMap { engine.deduce(it) }.map { it.render() }
-        is SnepsLogCommand.AskWh -> translate(command.wff).flatMap { if (command.askNot) engine.askWh(it.copy(positive = false)) else engine.askWh(it) }.map { substitution ->
+        is SnepsLogCommand.AskWh -> translate(command.wff).flatMap { engine.askWh(it) }.map { substitution ->
             substitution.bindings.entries.joinToString(prefix = "{", postfix = "}") { (key, value) -> "$key=${value.render()}" }
+        }
+        is SnepsLogCommand.AskWhNot -> translate(command.wff).flatMap { engine.askWh(it.copy(positive = false)) }.map { substitution ->
+            substitution.bindings.entries.joinToString(prefix = "{", postfix = "}") { (key, value) -> "$key=${value.render()}" }
+        }
+        is SnepsLogCommand.Activate -> {
+            val translated = translate(command.wff)
+            translated.flatMap { engine.deduce(it) }.map { it.render() }
+        }
+        is SnepsLogCommand.ActivateBang -> {
+            val translated = translate(command.wff)
+            translated.forEach(engine::assertFact)
+            translated.flatMap { engine.deduce(it) }.map { it.render() }
+        }
+        SnepsLogCommand.ClearInfer -> {
+            engine.clearInferenceCache()
+            listOf("Inference cache cleared")
+        }
+        SnepsLogCommand.ClearKb -> {
+            engine.reset(resetRelations = true)
+            listOf("Knowledge Base Cleared")
         }
         is SnepsLogCommand.DefineFrame -> {
             if (engine.snapshot.concepts.none { it.name.value == "Thing" }) engine.registerConcept("Thing", "generic SNePSLOG term")
@@ -34,21 +54,56 @@ class SnepsLogRunner(private val engine: SnepsEngine) {
             engine.definePath(command.relation, command.path)
             listOf("defined path ${command.relation}")
         }
+        is SnepsLogCommand.DescribeTerms -> {
+            val terms = engine.snapshot.facts.flatMap { it.arguments } + engine.snapshot.derivedFacts.flatMap { it.arguments }
+            terms.distinctBy { it.render() }.map { it.render() }
+        }
+        SnepsLogCommand.ListTerms -> engine.snapshot.facts.map { it.render() } + engine.snapshot.derivedFacts.map { it.render() }
+        SnepsLogCommand.ListWffs -> engine.snapshot.facts.map { it.render() }
+        is SnepsLogCommand.SetContext -> {
+            engine.setCurrentContext(command.contextName)
+            listOf("Context set to ${command.contextName}")
+        }
+        is SnepsLogCommand.AddToContext -> {
+            val translated = translate(command.wff)
+            translated.forEach { atom -> engine.addToContext(command.contextName, atom) }
+            listOf("Added ${translated.size} atoms to context ${command.contextName}")
+        }
+        is SnepsLogCommand.RemoveFromContext -> {
+            val translated = translate(command.wff)
+            translated.forEach { atom -> engine.removeFromContext(command.contextName, atom) }
+            listOf("Removed ${translated.size} atoms from context ${command.contextName}")
+        }
+        is SnepsLogCommand.SetDefaultContext -> {
+            engine.setDefaultContext(command.contextName)
+            listOf("Default context set to ${command.contextName}")
+        }
         is SnepsLogCommand.SetMode -> {
             mode = command.mode
             engine.reset(resetRelations = !command.preserveRelations)
             listOf("SNePSLOG mode set to ${mode.name}")
         }
-        is SnepsLogCommand.Load -> listOf("load is delegated to UI/file adapter: ${command.filePath}")
-        SnepsLogCommand.ClearKb -> {
+        SnepsLogCommand.SetMode1 -> {
+            mode = SnepsLogMode.Mode1
             engine.reset(resetRelations = true)
-            listOf("Knowledge Base Cleared")
+            listOf("SNePSLOG mode set to Mode1")
         }
-        SnepsLogCommand.ListTerms -> engine.snapshot.facts.map { it.render() } + engine.snapshot.derivedFacts.map { it.render() }
-        SnepsLogCommand.ListWffs -> engine.snapshot.facts.map { it.render() }
-        SnepsLogCommand.ListContexts -> engine.snapshot.contexts.map { it.name.value }
+        SnepsLogCommand.SetMode2 -> {
+            mode = SnepsLogMode.Mode2
+            engine.reset(resetRelations = true)
+            listOf("SNePSLOG mode set to Mode2")
+        }
+        SnepsLogCommand.SetMode3 -> {
+            mode = SnepsLogMode.Mode3
+            engine.reset(resetRelations = true)
+            listOf("SNePSLOG mode set to Mode3")
+        }
         is SnepsLogCommand.Show -> listOf(engine.exportGraph().toDot())
         is SnepsLogCommand.Perform -> translate(command.act).flatMap { engine.perform(it).output }
+        SnepsLogCommand.Normal -> listOf("Normal mode activated")
+        SnepsLogCommand.Expert -> listOf("Expert mode activated")
+        SnepsLogCommand.Unlabeled -> listOf("Unlabeled mode activated")
+        is SnepsLogCommand.Load -> listOf("load is delegated to UI/file adapter: ${command.filePath}")
         is SnepsLogCommand.RawSnepsUl -> SnepsScriptRunner(engine).run("(${command.source})").outputs
     }
 

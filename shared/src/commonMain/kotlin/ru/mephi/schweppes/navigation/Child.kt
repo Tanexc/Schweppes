@@ -10,6 +10,8 @@ import ru.mephi.schweppes.feature.redactor.RedactorComponent
 import ru.mephi.schweppes.feature.redactor.RedactorScreen
 import ru.mephi.schweppes.feature.settings.SettingsComponent
 import ru.mephi.schweppes.feature.settings.SettingsScreen
+import ru.mephi.schweppes.feature.snepsworkbench.SnepsWorkbenchComponent
+import ru.mephi.schweppes.feature.snepsworkbench.SnepsWorkbenchScreen
 
 sealed interface Child {
     @Composable
@@ -36,6 +38,13 @@ sealed interface Child {
         override fun Content() = SettingsScreen(component)
     }
 
+    data class SnepsWorkbench(
+        val component: SnepsWorkbenchComponent,
+    ) : Child {
+        @Composable
+        override fun Content() = SnepsWorkbenchScreen(component)
+    }
+
     companion object {
         fun create(
             config: Config,
@@ -46,6 +55,7 @@ sealed interface Child {
             Config.Redactor -> Redactor(getComponent(context, onNavigate, onBack))
             Config.Manual -> Manual(getComponent(context, onNavigate, onBack))
             Config.Settings -> Settings(getComponent(context, onNavigate, onBack))
+            Config.SnepsWorkbench -> SnepsWorkbench(getComponent(context, onNavigate, onBack))
         }
     }
 }
