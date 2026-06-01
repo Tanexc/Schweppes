@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -37,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.painterResource
 import ru.mephi.schweppes.domain.model.ProjectFile
+import ru.mephi.schweppes.tool.sneps.graphviz.GraphvizExportMode
 import schweppes.feature.redactor.generated.resources.Res
 import schweppes.feature.redactor.generated.resources.launch
 import schweppes.feature.redactor.generated.resources.open_folder
@@ -48,12 +51,16 @@ fun ToolBar(
     onOpenProjectDir: () -> Unit,
     onRunScript: () -> Unit,
     onGeneratePreview: () -> Unit,
+    onSelectGraphExportMode: (GraphvizExportMode) -> Unit,
     onSelectFile: (ProjectFile) -> Unit,
     onCloseFile: (ProjectFile) -> Unit,
     openedFiles: List<ProjectFile>,
     activeFile: ProjectFile?,
+    selectedGraphExportMode: GraphvizExportMode,
     modifier: Modifier = Modifier,
 ) {
+    var isGraphModeMenuOpen by remember { mutableStateOf(false) }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -98,6 +105,45 @@ fun ToolBar(
             color = MaterialTheme.colorScheme.outline,
             modifier = Modifier.padding(horizontal = 4.dp).height(28.dp),
         )
+
+        Surface(
+            modifier = Modifier
+                .height(32.dp)
+                .widthIn(min = 140.dp, max = 260.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable { isGraphModeMenuOpen = true },
+            color = MaterialTheme.colorScheme.secondary.copy(0.9f),
+            contentColor = MaterialTheme.colorScheme.onSecondary,
+            shape = RoundedCornerShape(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = selectedGraphExportMode.displayName,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontSize = 12.sp,
+                )
+            }
+            DropdownMenu(
+                expanded = isGraphModeMenuOpen,
+                onDismissRequest = { isGraphModeMenuOpen = false },
+            ) {
+                GraphvizExportMode.values().forEach { mode ->
+                    DropdownMenuItem(
+                        text = { Text(mode.displayName, fontSize = 12.sp) },
+                        onClick = {
+                            isGraphModeMenuOpen = false
+                            onSelectGraphExportMode(mode)
+                        },
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.size(4.dp))
 
         IconButton(
             colors = IconButtonDefaults.iconButtonColors(containerColor = MaterialTheme.colorScheme.primary),
