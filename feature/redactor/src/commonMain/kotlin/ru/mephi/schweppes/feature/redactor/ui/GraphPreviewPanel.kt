@@ -4,8 +4,10 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,9 +42,13 @@ private const val GraphZoomStep = 1.25f
 fun GraphPreviewPanel(
     pngBytes: ByteArray?,
     message: String?,
+    diagnostics: List<String>,
     isLoading: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val visibleDiagnostics = diagnostics.filter { diagnostic ->
+        diagnostic.startsWith("ERROR:", ignoreCase = true)
+    }
     val bitmap = remember(pngBytes) {
         pngBytes?.let { bytes ->
             runCatching {
@@ -104,11 +110,43 @@ fun GraphPreviewPanel(
                         },
                     )
                 }
+
+                if (visibleDiagnostics.isNotEmpty()) {
+                    DiagnosticsBlock(
+                        diagnostics = visibleDiagnostics,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                    )
+                }
             }
             !message.isNullOrBlank() -> Text(
-                text = message,
+                text = (listOf(message) + visibleDiagnostics).joinToString("\n"),
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticsBlock(
+    diagnostics: List<String>,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+            .padding(8.dp),
+    ) {
+        diagnostics.take(4).forEach { diagnostic ->
+            Text(
+                text = diagnostic,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                maxLines = 2,
             )
         }
     }

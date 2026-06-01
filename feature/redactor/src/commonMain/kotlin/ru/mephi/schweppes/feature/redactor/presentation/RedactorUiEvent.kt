@@ -1,6 +1,7 @@
 package ru.mephi.schweppes.feature.redactor.presentation
 
 import ru.mephi.schweppes.domain.model.ProjectFile
+import ru.mephi.schweppes.tool.sneps.graphviz.GraphvizExportMode
 
 sealed interface RedactorUiEvent {
     data object OnOpenProjectDir : RedactorUiEvent
@@ -22,4 +23,6 @@ sealed interface RedactorUiEvent {
     data object RunScript : RedactorUiEvent
 
     data object GeneratePreview : RedactorUiEvent
+
+    data class SelectGraphExportMode(val mode: GraphvizExportMode) : RedactorUiEvent
 }

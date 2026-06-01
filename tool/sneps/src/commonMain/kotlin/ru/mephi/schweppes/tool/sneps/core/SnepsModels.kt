@@ -3,7 +3,8 @@ package ru.mephi.schweppes.tool.sneps.core
 internal data class SnepsNode(
     val name: String,
     val wires: List<SnepsWire>,
-    var asserted: Boolean
+    var asserted: Boolean,
+    var origin: SnepsNodeOrigin = SnepsNodeOrigin.ASSERTED,
 ) {
     val displayName: String
         get() = name + if (asserted) "!" else ""
@@ -15,9 +16,24 @@ internal data class SnepsNode(
             }
 }
 
+internal enum class SnepsNodeOrigin {
+    ASSERTED,
+    BUILT,
+    INFERRED,
+    QUERY_REDUCTION,
+    RULE,
+}
+
 internal data class SnepsWire(
     val relation: String,
     val values: List<String>
+)
+
+internal data class SnepsSnapshot(
+    val relations: List<String>,
+    val definedRelations: List<String>,
+    val frames: List<SnepsCaseFrame>,
+    val nodes: List<SnepsNode>,
 )
 
 internal data class SnepsCaseFrame(

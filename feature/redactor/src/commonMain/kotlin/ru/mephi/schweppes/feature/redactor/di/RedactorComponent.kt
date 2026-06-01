@@ -15,6 +15,7 @@ import ru.mephi.schweppes.feature.redactor.presentation.RedactorUiEvent
 import ru.mephi.schweppes.feature.redactor.presentation.RedactorUiState
 import ru.mephi.schweppes.tool.sneps.SnepsTool
 import ru.mephi.schweppes.tool.sneps.domain.SnepsPreviewResult
+import ru.mephi.schweppes.tool.sneps.graphviz.GraphvizExportMode
 
 class RedactorComponent(
     componentContext: ComponentContext,
@@ -39,8 +40,9 @@ class RedactorComponent(
             is RedactorUiEvent.OnOpenProjectDir -> openProjectDir()
             is RedactorUiEvent.OnSelectFile -> selectFile(event.file)
             is RedactorUiEvent.OnTextEdited -> updateActiveFileText(event.text)
-            is RedactorUiEvent.GeneratePreview -> generateSnepsPreview(state.value.redactorText)
+            is RedactorUiEvent.GeneratePreview -> generateSnepsPreview(state.value.redactorText, state.value.graphExportMode)
             is RedactorUiEvent.RunScript -> runSnepsScript(state.value.redactorText)
+            is RedactorUiEvent.SelectGraphExportMode -> selectGraphExportMode(event.mode)
         }
     }
 
@@ -92,6 +94,9 @@ class RedactorComponent(
                 activeFile = file,
                 openedFiles = openedFiles,
                 redactorText = fileSystem.readText(file.path),
+                graphPreviewPng = null,
+                graphPreviewMessage = null,
+                graphPreviewDiagnostics = emptyList(),
             )
         }
     }
@@ -104,6 +109,9 @@ class RedactorComponent(
             it.copy(
                 activeFile = file,
                 redactorText = fileSystem.readText(file.path),
+                graphPreviewPng = null,
+                graphPreviewMessage = null,
+                graphPreviewDiagnostics = emptyList(),
             )
         }
     }
@@ -123,6 +131,9 @@ class RedactorComponent(
                 activeFile = activeFile,
                 openedFiles = openedFiles,
                 redactorText = activeFile?.path?.let(fileSystem::readText).orEmpty(),
+                graphPreviewPng = null,
+                graphPreviewMessage = null,
+                graphPreviewDiagnostics = emptyList(),
             )
         }
     }
@@ -171,17 +182,29 @@ class RedactorComponent(
         }
     }
 
-    private fun generateSnepsPreview(text: String) {
+    private fun selectGraphExportMode(mode: GraphvizExportMode) {
+        _state.update {
+            it.copy(
+                graphExportMode = mode,
+                graphPreviewPng = null,
+                graphPreviewMessage = null,
+                graphPreviewDiagnostics = emptyList(),
+            )
+        }
+    }
+
+    private fun generateSnepsPreview(text: String, mode: GraphvizExportMode) {
         componentScope.launch {
             _state.update {
                 it.copy(
                     isGraphPreviewLoading = true,
                     graphPreviewMessage = null,
+                    graphPreviewDiagnostics = emptyList(),
                 )
             }
 
             val result = runCatching {
-                snepsTool.generatePreview(text)
+                snepsTool.generatePreview(text, mode)
             }.getOrElse { error ->
                 SnepsPreviewResult.Error(error.message.orEmpty())
             }
@@ -191,17 +214,31 @@ class RedactorComponent(
                     is SnepsPreviewResult.Success -> it.copy(
                         graphPreviewPng = result.pngBytes,
                         graphPreviewMessage = null,
+                        graphPreviewDiagnostics = result.diagnostics.onlyGraphPreviewErrors(),
+                        snepsOutput = it.snepsOutput.withGraphPreviewDiagnostics(result.diagnostics),
                         isGraphPreviewLoading = false,
                     )
                     is SnepsPreviewResult.Error -> it.copy(
                         graphPreviewPng = null,
                         graphPreviewMessage = result.message,
+                        graphPreviewDiagnostics = result.diagnostics.onlyGraphPreviewErrors(),
+                        snepsOutput = it.snepsOutput.withGraphPreviewDiagnostics(result.diagnostics),
                         isGraphPreviewLoading = false,
                     )
                 }
             }
         }
     }
+
+    private fun List<String>.onlyGraphPreviewErrors(): List<String> =
+        filter { diagnostic -> diagnostic.startsWith("ERROR:", ignoreCase = true) }
+
+    private fun List<String>.withGraphPreviewDiagnostics(diagnostics: List<String>): List<String> =
+        if (diagnostics.isEmpty()) {
+            this
+        } else {
+            this + diagnostics.map { diagnostic -> "Graph preview: $diagnostic" }
+        }
 
     private fun String.withSnepsExtension(): String =
         if (endsWith(".sneps")) this else "$this.sneps"

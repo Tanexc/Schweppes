@@ -55,10 +55,22 @@ internal class SnepsNetwork {
 
     fun nodes(): List<SnepsNode> = nodesBySignature.values.toList()
 
+    fun snapshot(): SnepsSnapshot =
+        SnepsSnapshot(
+            relations = relations.toList(),
+            definedRelations = definedRelations.toList(),
+            frames = frames(),
+            nodes = nodes(),
+        )
+
     fun node(name: String): SnepsNode? =
         nodesBySignature.values.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
-    fun build(wires: List<SnepsWire>, asserted: Boolean): SnepsNode {
+    fun build(
+        wires: List<SnepsWire>,
+        asserted: Boolean,
+        origin: SnepsNodeOrigin = if (asserted) SnepsNodeOrigin.ASSERTED else SnepsNodeOrigin.BUILT,
+    ): SnepsNode {
         relations += wires.map(SnepsWire::relation)
 
         val signature = wires.signature()
@@ -66,7 +78,10 @@ internal class SnepsNetwork {
         if (existing != null) {
             if (asserted) {
                 existing.asserted = true
-                registerFact(existing, derived = false)
+                if (origin == SnepsNodeOrigin.ASSERTED) {
+                    existing.origin = SnepsNodeOrigin.ASSERTED
+                }
+                registerFact(existing, derived = origin != SnepsNodeOrigin.ASSERTED)
             }
             return existing
         }
@@ -74,10 +89,11 @@ internal class SnepsNetwork {
         val node = SnepsNode(
             name = "M${nextMolecularIndex++}",
             wires = wires,
-            asserted = asserted
+            asserted = asserted,
+            origin = origin,
         )
         nodesBySignature[signature] = node
-        if (asserted) registerFact(node, derived = false)
+        if (asserted) registerFact(node, derived = origin != SnepsNodeOrigin.ASSERTED)
         return node
     }
 
@@ -96,7 +112,11 @@ internal class SnepsNetwork {
                     for (consequent in rule.consequents) {
                         val fact = consequent.instantiate(bindings)
                         if (fact.signature !in factsBySignature) {
-                            val node = build(fact.wires, asserted = true)
+                            val node = build(
+                                wires = fact.wires,
+                                asserted = true,
+                                origin = SnepsNodeOrigin.INFERRED,
+                            )
                             factsBySignature[fact.signature] = SnepsFact(
                                 wires = fact.wires,
                                 node = node,
@@ -168,6 +188,7 @@ internal class SnepsNetwork {
         val existing = nodesBySignature[signature]
         if (existing != null) {
             existing.asserted = true
+            existing.origin = SnepsNodeOrigin.RULE
             registerFact(existing, derived = false)
             return existing
         }
@@ -175,7 +196,8 @@ internal class SnepsNetwork {
         val node = SnepsNode(
             name = "M${nextMolecularIndex++}",
             wires = wires,
-            asserted = true
+            asserted = true,
+            origin = SnepsNodeOrigin.RULE,
         )
         nodesBySignature[signature] = node
         registerFact(node, derived = false)
@@ -196,7 +218,13 @@ internal class SnepsNetwork {
             node.asserted && pattern.all { it.matches(node.wires) }
         }
         return if (hasAssertedSuperset) {
-            listOf(build(pattern.toConcreteWires(), asserted = true))
+            listOf(
+                build(
+                    wires = pattern.toConcreteWires(),
+                    asserted = true,
+                    origin = SnepsNodeOrigin.QUERY_REDUCTION,
+                )
+            )
         } else {
             emptyList()
         }
@@ -211,7 +239,11 @@ internal class SnepsNetwork {
                 val queryBindings = consequent.matchQuery(pattern) ?: continue
                 for (bindings in matchAll(rule.antecedents, factsBySignature.values.filterNot(SnepsFact::derived), queryBindings)) {
                     val fact = consequent.instantiate(bindings)
-                    val node = build(fact.wires, asserted = true)
+                    val node = build(
+                        wires = fact.wires,
+                        asserted = true,
+                        origin = SnepsNodeOrigin.INFERRED,
+                    )
                     factsBySignature[fact.signature] = SnepsFact(
                         wires = fact.wires,
                         node = node,
@@ -228,7 +260,11 @@ internal class SnepsNetwork {
         val exact = inferredFullNodes.filter { it.wires.signature() == concreteQuery.signature() }
         if (exact.isNotEmpty()) return exact.distinctBy(SnepsNode::name)
 
-        val reduction = build(concreteQuery, asserted = true)
+        val reduction = build(
+            wires = concreteQuery,
+            asserted = true,
+            origin = SnepsNodeOrigin.QUERY_REDUCTION,
+        )
         reserveNodeId()
         return listOf(reduction)
     }

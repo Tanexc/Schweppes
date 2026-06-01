@@ -2,6 +2,9 @@ package ru.mephi.schweppes.tool.sneps.core
 
 import ru.mephi.schweppes.tool.sneps.domain.ScriptExecutionError
 import ru.mephi.schweppes.tool.sneps.domain.ScriptExecutionResult
+import ru.mephi.schweppes.tool.sneps.graphviz.GraphvizExportMode
+import ru.mephi.schweppes.tool.sneps.graphviz.GraphvizExportResult
+import ru.mephi.schweppes.tool.sneps.graphviz.educational.SnepsGraphvizExporter
 
 internal class SnepsScriptRunner {
     private val network = SnepsNetwork()
@@ -39,7 +42,15 @@ internal class SnepsScriptRunner {
         return ScriptExecutionResult(outputs, errors)
     }
 
-    fun graphDot(): String = network.toDot()
+    fun graphDot(): String = graphExport(GraphvizExportMode.RAW_INTERNAL).dot
+
+    fun graphExport(mode: GraphvizExportMode): GraphvizExportResult =
+        when (mode) {
+            GraphvizExportMode.RAW_INTERNAL -> GraphvizExportResult(network.toDot())
+            GraphvizExportMode.SEMANTIC_FULL,
+            GraphvizExportMode.SEMANTIC_SHORT,
+            GraphvizExportMode.FRAME_MODEL -> SnepsGraphvizExporter().export(network.snapshot(), mode)
+        }
 
     private fun evaluate(expression: SExpression): List<String> {
         val list = expression as? SExpression.ListValue ?: return emptyList()
@@ -86,7 +97,14 @@ internal class SnepsScriptRunner {
             "describe", "full-describe", "dump", "surface" -> args.flatMap(::describe)
             "list-nodes" -> network.nodes().map { it.displayName }
             "list-relations" -> listOf(network.relations().joinToString(prefix = "(", postfix = ")") { it.uppercase() })
-            "show" -> listOf(network.toDot())
+            "show" -> {
+                val mode = args.firstOrNull()
+                    ?.symbol()
+                    ?.let(GraphvizExportMode::fromToken)
+                    ?: GraphvizExportMode.RAW_INTERNAL
+                val export = graphExport(mode)
+                export.diagnostics.map { diagnostic -> "Diagnostic: $diagnostic" } + export.dot
+            }
             else -> listOf("Unsupported SNePS command: ${list.render()}")
         }
     }

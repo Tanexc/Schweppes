@@ -63,10 +63,12 @@ fun RedactorScreen(component: RedactorComponent) {
             onOpenProjectDir = { component.onEvent(RedactorUiEvent.OnOpenProjectDir) },
             onRunScript = { component.onEvent(RedactorUiEvent.RunScript) },
             onGeneratePreview = { component.onEvent(RedactorUiEvent.GeneratePreview) },
+            onSelectGraphExportMode = { mode -> component.onEvent(RedactorUiEvent.SelectGraphExportMode(mode)) },
             onSelectFile = { file -> component.onEvent(RedactorUiEvent.OnSelectFile(file)) },
             onCloseFile = { file -> component.onEvent(RedactorUiEvent.OnCloseFile(file)) },
             openedFiles = state.openedFiles,
             activeFile = state.activeFile,
+            selectedGraphExportMode = state.graphExportMode,
         )
 
         Column(
@@ -129,6 +131,7 @@ fun RedactorScreen(component: RedactorComponent) {
                     GraphPreviewPanel(
                         pngBytes = state.graphPreviewPng,
                         message = state.graphPreviewMessage,
+                        diagnostics = state.graphPreviewDiagnostics,
                         isLoading = state.isGraphPreviewLoading,
                         modifier = Modifier
                             .weight(safeGraphPreviewRatio)
