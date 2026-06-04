@@ -1,4 +1,4 @@
-package ru.mephi.schweppes.tool.sneps.graphviz.educational
+package ru.mephi.schweppes.tool.sneps.graphviz.semantic
 
 import ru.mephi.schweppes.tool.sneps.core.SnepsSnapshot
 import ru.mephi.schweppes.tool.sneps.graphviz.GraphvizExportMode
@@ -10,15 +10,15 @@ internal class SnepsGraphvizExporter {
             "RAW_INTERNAL export is produced by SnepsNetwork.toDot()."
         }
 
-        val projected = SnepsEducationalGraphProjector().project(snapshot, mode)
-        val normalized = EducationalRoleNormalizer().normalize(projected)
-        val validationDiagnostics = EducationalGraphValidator().validate(normalized)
+        val projected = SnepsSemanticGraphProjector().project(snapshot, mode)
+        val normalized = SemanticRoleNormalizer().normalize(projected)
+        val validationDiagnostics = SemanticGraphValidator().validate(normalized)
         val graph = normalized.copy(diagnostics = normalized.diagnostics + validationDiagnostics)
         val dot = GraphvizDotRenderer(GraphvizNotationProfile(mode)).render(graph)
 
         return GraphvizExportResult(
             dot = dot,
-            diagnostics = graph.diagnostics.map(EducationalDiagnostic::render),
+            diagnostics = graph.diagnostics.map(SemanticDiagnostic::render),
         )
     }
 }

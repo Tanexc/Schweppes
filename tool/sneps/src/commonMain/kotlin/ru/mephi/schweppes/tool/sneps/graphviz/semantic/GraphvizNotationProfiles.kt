@@ -1,4 +1,4 @@
-package ru.mephi.schweppes.tool.sneps.graphviz.educational
+package ru.mephi.schweppes.tool.sneps.graphviz.semantic
 
 import ru.mephi.schweppes.tool.sneps.graphviz.GraphvizExportMode
 
@@ -20,9 +20,9 @@ internal interface GraphvizNotationProfile {
     val mode: GraphvizExportMode
     val layout: GraphvizLayoutConfig
 
-    fun nodeAttributes(node: EducationalNode): DotAttributes
+    fun nodeAttributes(node: SemanticNode): DotAttributes
 
-    fun edgeAttributes(edge: EducationalEdge): Map<String, String>
+    fun edgeAttributes(edge: SemanticEdge): Map<String, String>
 }
 
 internal object SemanticFullNotationProfile : BaseGraphvizNotationProfile(
@@ -52,7 +52,7 @@ internal open class BaseGraphvizNotationProfile(
     override val mode: GraphvizExportMode,
     override val layout: GraphvizLayoutConfig,
 ) : GraphvizNotationProfile {
-    override fun nodeAttributes(node: EducationalNode): DotAttributes {
+    override fun nodeAttributes(node: SemanticNode): DotAttributes {
         val base = linkedMapOf(
             "fontname" to layout.fontName,
             "fontsize" to "12",
@@ -64,13 +64,13 @@ internal open class BaseGraphvizNotationProfile(
         node.tooltip?.let { tooltip -> base["tooltip"] = tooltip }
 
         when (node.type) {
-            EducationalNodeType.CONCEPT -> {
+            SemanticNodeType.CONCEPT -> {
                 base["label"] = node.label
                 base["shape"] = "ellipse"
                 base["style"] = "filled"
                 base["fillcolor"] = "#F7F7F7"
             }
-            EducationalNodeType.VARIABLE -> {
+            SemanticNodeType.VARIABLE -> {
                 base["label"] = node.label
                 base["shape"] = "circle"
                 base["style"] = "dashed,filled"
@@ -79,19 +79,19 @@ internal open class BaseGraphvizNotationProfile(
                 base["width"] = "0.35"
                 base["height"] = "0.35"
             }
-            EducationalNodeType.CONSTANT -> {
+            SemanticNodeType.CONSTANT -> {
                 base["label"] = node.label
                 base["shape"] = "ellipse"
                 base["style"] = "dashed,filled"
                 base["fillcolor"] = "white"
             }
-            EducationalNodeType.PREDICATE -> {
+            SemanticNodeType.PREDICATE -> {
                 base["label"] = node.label
                 base["shape"] = "rectangle"
                 base["style"] = "rounded,filled"
                 base["fillcolor"] = "#FFFFFF"
             }
-            EducationalNodeType.PROPOSITION -> {
+            SemanticNodeType.PROPOSITION -> {
                 base["label"] = node.label
                 base["shape"] = "circle"
                 base["style"] = "filled"
@@ -100,7 +100,7 @@ internal open class BaseGraphvizNotationProfile(
                 base["width"] = "0.48"
                 base["height"] = "0.48"
             }
-            EducationalNodeType.LOGICAL_CONNECTIVE -> {
+            SemanticNodeType.LOGICAL_CONNECTIVE -> {
                 base["label"] = node.label
                 base["shape"] = "triangle"
                 base["style"] = "filled"
@@ -109,26 +109,26 @@ internal open class BaseGraphvizNotationProfile(
                 base["width"] = "0.6"
                 base["height"] = "0.6"
             }
-            EducationalNodeType.QUANTIFIER -> {
+            SemanticNodeType.QUANTIFIER -> {
                 base["label"] = node.label
                 base["shape"] = "diamond"
                 base["style"] = "solid"
             }
-            EducationalNodeType.EVENT_FRAME,
-            EducationalNodeType.CHARACTERISTIC_FRAME,
-            EducationalNodeType.FUNCTIONAL_FRAME -> {
+            SemanticNodeType.EVENT_FRAME,
+            SemanticNodeType.CHARACTERISTIC_FRAME,
+            SemanticNodeType.FUNCTIONAL_FRAME -> {
                 base["label"] = frameRecordLabel(node)
                 base["shape"] = "record"
                 base["style"] = "rounded,filled"
                 base["fillcolor"] = "#FFFFFF"
             }
-            EducationalNodeType.FRAME_INSTANCE -> {
+            SemanticNodeType.FRAME_INSTANCE -> {
                 base["label"] = node.label
                 base["shape"] = "record"
                 base["style"] = "rounded,filled"
                 base["fillcolor"] = "#FFFFFF"
             }
-            EducationalNodeType.ROLE_PORT -> {
+            SemanticNodeType.ROLE_PORT -> {
                 base["label"] = node.label
                 base["shape"] = "plaintext"
                 base["style"] = "solid"
@@ -138,7 +138,7 @@ internal open class BaseGraphvizNotationProfile(
         return DotAttributes(base)
     }
 
-    override fun edgeAttributes(edge: EducationalEdge): Map<String, String> {
+    override fun edgeAttributes(edge: SemanticEdge): Map<String, String> {
         val base = linkedMapOf(
             "label" to edge.label,
             "fontname" to layout.fontName,
@@ -149,25 +149,26 @@ internal open class BaseGraphvizNotationProfile(
             "penwidth" to "1.0",
         )
         when (edge.type) {
-            EducationalEdgeType.TYPING -> {
+            SemanticEdgeType.TYPING -> {
                 base["style"] = "dashed"
                 base["color"] = "#666666"
                 base["fontcolor"] = "#666666"
                 base["weight"] = "1"
             }
-            EducationalEdgeType.ISA -> {
+            SemanticEdgeType.ISA -> {
+                base["weight"] = "2"
+                base["arrowhead"] = "empty"
+            }
+            SemanticEdgeType.ARGUMENT,
+            SemanticEdgeType.FRAME_ROLE,
+            SemanticEdgeType.CHARACTERISTIC_ROLE,
+            SemanticEdgeType.VALUE_ROLE -> {
+                base["weight"] = "1"
+            }
+            SemanticEdgeType.PRED -> {
                 base["weight"] = "2"
             }
-            EducationalEdgeType.ARGUMENT,
-            EducationalEdgeType.FRAME_ROLE,
-            EducationalEdgeType.CHARACTERISTIC_ROLE,
-            EducationalEdgeType.VALUE_ROLE -> {
-                base["weight"] = reportEdgeWeight(edge)
-            }
-            EducationalEdgeType.PRED -> {
-                base["weight"] = "2"
-            }
-            EducationalEdgeType.SUPPORT -> {
+            SemanticEdgeType.SUPPORT -> {
                 base["weight"] = "3"
             }
             else -> Unit
@@ -175,24 +176,15 @@ internal open class BaseGraphvizNotationProfile(
         return base
     }
 
-    private fun frameRecordLabel(node: EducationalNode): String {
-        val slots = if (node.frameSlots.isNotEmpty()) {
-            node.frameSlots
-        } else {
-            node.roles.map { role -> EducationalFrameSlot(role, emptyList()) }
+    private fun frameRecordLabel(node: SemanticNode): String {
+        val slots = node.frameSlots.ifEmpty {
+            node.roles.map { role -> SemanticFrameSlot(role, emptyList()) }
         }
         val slotLabels = slots.joinToString("|") { slot ->
             "{<${slot.role.dotPortName()}> ${slot.role.recordEscape()}|${slot.values.joinToString(", ") { it.frameValueLabel().recordEscape() }}}"
         }
         return "{${node.label.recordEscape()}|$slotLabels}"
     }
-
-    private fun reportEdgeWeight(edge: EducationalEdge): String =
-        when (edge.originalTargetKey?.lowercase()) {
-            "kotlinbackend", "lectureintro" -> "4"
-            "assignmentone", "groupb23514" -> "3"
-            else -> "1"
-        }
 }
 
 private fun String.recordEscape(): String =

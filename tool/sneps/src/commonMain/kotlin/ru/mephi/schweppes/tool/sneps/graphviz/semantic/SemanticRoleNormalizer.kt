@@ -1,32 +1,32 @@
-package ru.mephi.schweppes.tool.sneps.graphviz.educational
+package ru.mephi.schweppes.tool.sneps.graphviz.semantic
 
-internal class EducationalRoleNormalizer {
-    fun normalize(graph: EducationalGraph): EducationalGraph {
-        val nodes = graph.nodes.associateByTo(linkedMapOf(), EducationalNode::id)
-        val normalizedEdges = mutableListOf<EducationalEdge>()
+internal class SemanticRoleNormalizer {
+    fun normalize(graph: SemanticGraph): SemanticGraph {
+        val nodes = graph.nodes.associateByTo(linkedMapOf(), SemanticNode::id)
+        val normalizedEdges = mutableListOf<SemanticEdge>()
         val diagnostics = graph.diagnostics.toMutableList()
         val variableBySemanticKey = linkedMapOf<String, String>()
         val usedVariableLabels = nodes.values
-            .filter { node -> node.type == EducationalNodeType.VARIABLE }
-            .map(EducationalNode::label)
+            .filter { node -> node.type == SemanticNodeType.VARIABLE }
+            .map(SemanticNode::label)
             .toMutableSet()
 
-        fun ensureConcept(target: EducationalNode): EducationalNode {
-            if (target.type == EducationalNodeType.CONCEPT) return target
+        fun ensureConcept(target: SemanticNode): SemanticNode {
+            if (target.type == SemanticNodeType.CONCEPT) return target
 
             val conceptId = conceptId(target.label)
             return nodes.getOrPut(conceptId) {
-                EducationalNode(
+                SemanticNode(
                     id = conceptId,
                     label = target.label,
-                    type = EducationalNodeType.CONCEPT,
+                    type = SemanticNodeType.CONCEPT,
                     originalKey = target.originalKey ?: target.label,
                     tooltip = target.tooltip,
                 )
             }
         }
 
-        fun ensureVariable(edge: EducationalEdge, target: EducationalNode): EducationalNode {
+        fun ensureVariable(edge: SemanticEdge, target: SemanticNode): SemanticNode {
             val semanticKey = edge.originalTargetKey ?: target.originalKey ?: target.label
             val existingVariableId = variableBySemanticKey[semanticKey]
             if (existingVariableId != null) return nodes.getValue(existingVariableId)
@@ -35,10 +35,10 @@ internal class EducationalRoleNormalizer {
             usedVariableLabels += label
 
             val variableId = "variable:$label"
-            val variable = EducationalNode(
+            val variable = SemanticNode(
                 id = variableId,
                 label = label,
-                type = EducationalNodeType.VARIABLE,
+                type = SemanticNodeType.VARIABLE,
                 originalKey = semanticKey,
             )
             nodes[variableId] = variable
@@ -54,8 +54,8 @@ internal class EducationalRoleNormalizer {
             }
 
             if (target == null) {
-                diagnostics += EducationalDiagnostic(
-                    severity = EducationalDiagnosticSeverity.ERROR,
+                diagnostics += SemanticDiagnostic(
+                    severity = SemanticDiagnosticSeverity.ERROR,
                     message = "Role ${edge.label} points to missing node ${edge.target}; normalization skipped.",
                 )
                 normalizedEdges += edge
@@ -69,10 +69,10 @@ internal class EducationalRoleNormalizer {
                 targetPort = null,
                 synthetic = true,
             )
-            val typingEdge = EducationalEdge(
+            val typingEdge = SemanticEdge(
                 source = variable.id,
                 target = concept.id,
-                type = EducationalEdgeType.TYPING,
+                type = SemanticEdgeType.TYPING,
                 label = "i",
                 synthetic = true,
                 originalTargetKey = concept.originalKey,
@@ -85,7 +85,7 @@ internal class EducationalRoleNormalizer {
 
         }
 
-        return EducationalGraph(
+        return SemanticGraph(
             mode = graph.mode,
             nodes = nodes.values.toList(),
             edges = normalizedEdges.distinctBy { edge ->
@@ -95,10 +95,10 @@ internal class EducationalRoleNormalizer {
         )
     }
 
-    private fun EducationalEdge.requiresRoleVariableNormalization(target: EducationalNode?): Boolean =
-        type in roleEdgeTypes && (target == null || target.type == EducationalNodeType.CONCEPT)
+    private fun SemanticEdge.requiresRoleVariableNormalization(target: SemanticNode?): Boolean =
+        type in roleEdgeTypes && (target == null || target.type == SemanticNodeType.CONCEPT)
 
-    private fun EducationalEdge.sameEndpointAndLabel(other: EducationalEdge): Boolean =
+    private fun SemanticEdge.sameEndpointAndLabel(other: SemanticEdge): Boolean =
         source == other.source &&
             target == other.target &&
             type == other.type &&
@@ -136,10 +136,10 @@ internal class EducationalRoleNormalizer {
 
     companion object {
         private val roleEdgeTypes = setOf(
-            EducationalEdgeType.ARGUMENT,
-            EducationalEdgeType.CHARACTERISTIC_ROLE,
-            EducationalEdgeType.VALUE_ROLE,
-            EducationalEdgeType.FRAME_ROLE,
+            SemanticEdgeType.ARGUMENT,
+            SemanticEdgeType.CHARACTERISTIC_ROLE,
+            SemanticEdgeType.VALUE_ROLE,
+            SemanticEdgeType.FRAME_ROLE,
         )
     }
 }

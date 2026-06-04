@@ -1,7 +1,6 @@
 package ru.mephi.schweppes.tool.sneps.core
 
 internal class SnepsNetwork {
-    private val relations = linkedSetOf<String>()
     private val definedRelations = linkedSetOf<String>()
     private val framesByName = linkedMapOf<String, SnepsCaseFrame>()
     private val nodesBySignature = linkedMapOf<String, SnepsNode>()
@@ -15,23 +14,20 @@ internal class SnepsNetwork {
         rules.clear()
         nextMolecularIndex = 1
         if (resetRelations) {
-            relations.clear()
             definedRelations.clear()
             framesByName.clear()
         }
     }
 
     fun defineRelations(names: List<String>) {
-        relations += names
         definedRelations += names
     }
 
     fun undefineRelations(names: List<String>) {
-        relations.removeAll(names.toSet())
         definedRelations.removeAll(names.toSet())
     }
 
-    fun relations(): List<String> = relations.toList()
+    fun definedRelations(): List<String> = definedRelations.toList()
 
     fun defineFrame(frame: SnepsCaseFrame) {
         val existing = frame(frame.name)
@@ -57,7 +53,6 @@ internal class SnepsNetwork {
 
     fun snapshot(): SnepsSnapshot =
         SnepsSnapshot(
-            relations = relations.toList(),
             definedRelations = definedRelations.toList(),
             frames = frames(),
             nodes = nodes(),
@@ -71,8 +66,6 @@ internal class SnepsNetwork {
         asserted: Boolean,
         origin: SnepsNodeOrigin = if (asserted) SnepsNodeOrigin.ASSERTED else SnepsNodeOrigin.BUILT,
     ): SnepsNode {
-        relations += wires.map(SnepsWire::relation)
-
         val signature = wires.signature()
         val existing = nodesBySignature[signature]
         if (existing != null) {
@@ -182,8 +175,6 @@ internal class SnepsNetwork {
     }
 
     private fun buildRuleNode(wires: List<SnepsWire>): SnepsNode {
-        relations += wires.map(SnepsWire::relation)
-
         val signature = wires.signature()
         val existing = nodesBySignature[signature]
         if (existing != null) {

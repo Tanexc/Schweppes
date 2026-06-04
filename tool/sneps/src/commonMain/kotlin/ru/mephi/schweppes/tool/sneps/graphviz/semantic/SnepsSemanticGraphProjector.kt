@@ -1,4 +1,4 @@
-package ru.mephi.schweppes.tool.sneps.graphviz.educational
+package ru.mephi.schweppes.tool.sneps.graphviz.semantic
 
 import ru.mephi.schweppes.tool.sneps.core.SnepsCaseFrame
 import ru.mephi.schweppes.tool.sneps.core.SnepsNode
@@ -7,9 +7,9 @@ import ru.mephi.schweppes.tool.sneps.core.SnepsSnapshot
 import ru.mephi.schweppes.tool.sneps.core.SnepsWire
 import ru.mephi.schweppes.tool.sneps.graphviz.GraphvizExportMode
 
-internal class SnepsEducationalGraphProjector {
-    fun project(snapshot: SnepsSnapshot, mode: GraphvizExportMode): EducationalGraph {
-        val builder = EducationalGraphBuilder(mode)
+internal class SnepsSemanticGraphProjector {
+    fun project(snapshot: SnepsSnapshot, mode: GraphvizExportMode): SemanticGraph {
+        val builder = SemanticGraphBuilder(mode)
         val conceptDefinitions = inferConceptDefinitions(snapshot)
         val conceptNames = inferConceptNames(snapshot, conceptDefinitions.keys)
         val instanceNames = inferInstanceNames(snapshot)
@@ -28,7 +28,6 @@ internal class SnepsEducationalGraphProjector {
             if (isaPairs.isNotEmpty()) {
                 isaPairs
                     .filterNot { pair ->
-                        !showRelationTypeHierarchy &&
                             (pair.first.normalized() in hiddenIsaConcepts || pair.second.normalized() in hiddenIsaConcepts)
                     }
                     .forEach { pair -> builder.addIsa(pair.first, pair.second, conceptDefinitions) }
@@ -76,7 +75,7 @@ internal class SnepsEducationalGraphProjector {
                     characteristic != null -> builder.addFrameProjection(
                         sourceNodeName = node.name,
                         candidate = characteristic,
-                        kind = EducationalFrameKind.CHARACTERISTIC,
+                        kind = SemanticFrameKind.CHARACTERISTIC,
                         conceptNames = conceptNames,
                         conceptDefinitions = conceptDefinitions,
                         instanceNames = instanceNames,
@@ -84,7 +83,7 @@ internal class SnepsEducationalGraphProjector {
                     relationInstance != null -> builder.addFrameProjection(
                         sourceNodeName = relationInstance.instanceName,
                         candidate = relationInstance.toEventFrameInfo(),
-                        kind = EducationalFrameKind.EVENT,
+                        kind = SemanticFrameKind.EVENT,
                         conceptNames = conceptNames,
                         conceptDefinitions = conceptDefinitions,
                         instanceNames = instanceNames,
@@ -105,7 +104,7 @@ internal class SnepsEducationalGraphProjector {
         return builder.build()
     }
 
-    private fun EducationalGraphBuilder.projectSemanticNode(
+    private fun SemanticGraphBuilder.projectSemanticNode(
         node: SnepsNode,
         snapshot: SnepsSnapshot,
         conceptNames: Set<String>,
@@ -126,7 +125,7 @@ internal class SnepsEducationalGraphProjector {
         )
     }
 
-    private fun EducationalGraphBuilder.projectRelationInstanceSemantic(
+    private fun SemanticGraphBuilder.projectRelationInstanceSemantic(
         sourceNodeName: String,
         relation: RelationInstanceInfo,
         conceptNames: Set<String>,
@@ -148,7 +147,7 @@ internal class SnepsEducationalGraphProjector {
         )
     }
 
-    private fun EducationalGraphBuilder.projectCharacteristicSemantic(
+    private fun SemanticGraphBuilder.projectCharacteristicSemantic(
         sourceNodeName: String,
         characteristic: FrameInfo,
         conceptNames: Set<String>,
@@ -173,7 +172,7 @@ internal class SnepsEducationalGraphProjector {
         )
     }
 
-    private fun EducationalGraphBuilder.addSemanticPredicate(
+    private fun SemanticGraphBuilder.addSemanticPredicate(
         sourceNodeName: String,
         propositionName: String,
         predicateName: String,
@@ -191,10 +190,10 @@ internal class SnepsEducationalGraphProjector {
         val argumentEdgesSource = if (mode == GraphvizExportMode.SEMANTIC_FULL) {
             val proposition = addProposition(propositionName.ifBlank { sourceNodeName })
             addEdge(
-                EducationalEdge(
+                SemanticEdge(
                     source = proposition.id,
                     target = predicateNode.id,
-                    type = EducationalEdgeType.PRED,
+                    type = SemanticEdgeType.PRED,
                     label = "pred",
                 )
             )
@@ -203,10 +202,8 @@ internal class SnepsEducationalGraphProjector {
             predicateNode.id
         }
 
-        var argumentIndex = 0
         arguments.forEach { role ->
             role.values.forEach { value ->
-                val label = semanticRoleLabel(predicateName, role.relation, argumentIndex)
                 val target = addRoleTarget(
                     value = value,
                     conceptNames = conceptNames,
@@ -215,20 +212,19 @@ internal class SnepsEducationalGraphProjector {
                     preferConstant = preferConstantTargets,
                 )
                 addEdge(
-                    EducationalEdge(
+                    SemanticEdge(
                         source = argumentEdgesSource,
                         target = target.id,
-                        type = EducationalEdgeType.ARGUMENT,
-                        label = label,
+                        type = SemanticEdgeType.ARGUMENT,
+                        label = role.relation,
                         originalTargetKey = value,
                     )
                 )
-                argumentIndex++
             }
         }
     }
 
-    private fun EducationalGraphBuilder.projectFrameNode(
+    private fun SemanticGraphBuilder.projectFrameNode(
         node: SnepsNode,
         snapshot: SnepsSnapshot,
         conceptNames: Set<String>,
@@ -236,9 +232,9 @@ internal class SnepsEducationalGraphProjector {
         instanceNames: Set<String>,
     ) {
         val candidate = node.frameInfo(snapshot) ?: return
-        val kind = candidate.kind.takeUnless { it == EducationalFrameKind.UNKNOWN }
+        val kind = candidate.kind.takeUnless { it == SemanticFrameKind.UNKNOWN }
             ?: classifyFrame(candidate.roles.map(FrameRole::label))
-        if (kind == EducationalFrameKind.UNKNOWN) return
+        if (kind == SemanticFrameKind.UNKNOWN) return
 
         addFrameProjection(
             sourceNodeName = node.name,
@@ -250,10 +246,10 @@ internal class SnepsEducationalGraphProjector {
         )
     }
 
-    private fun EducationalGraphBuilder.addFrameProjection(
+    private fun SemanticGraphBuilder.addFrameProjection(
         sourceNodeName: String,
         candidate: FrameInfo,
-        kind: EducationalFrameKind,
+        kind: SemanticFrameKind,
         conceptNames: Set<String>,
         conceptDefinitions: Map<String, String>,
         instanceNames: Set<String>,
@@ -261,14 +257,14 @@ internal class SnepsEducationalGraphProjector {
     ) {
         val roleLabels = candidate.roles.map(FrameRole::label)
         val frameSlots = candidate.roles.map { role ->
-            EducationalFrameSlot(role = role.label, values = role.values)
+            SemanticFrameSlot(role = role.label, values = role.values)
         }
         val frameNode = addFrame(candidate.name, sourceNodeName, kind, roleLabels, frameSlots)
         candidate.roles.forEach { role ->
             val edgeType = when {
-                role.label.equals("ch", ignoreCase = true) -> EducationalEdgeType.CHARACTERISTIC_ROLE
-                role.label.equals("v", ignoreCase = true) -> EducationalEdgeType.VALUE_ROLE
-                else -> EducationalEdgeType.FRAME_ROLE
+                role.label.equals("ch", ignoreCase = true) -> SemanticEdgeType.CHARACTERISTIC_ROLE
+                role.label.equals("v", ignoreCase = true) -> SemanticEdgeType.VALUE_ROLE
+                else -> SemanticEdgeType.FRAME_ROLE
             }
 
             role.values.forEach { value ->
@@ -280,7 +276,7 @@ internal class SnepsEducationalGraphProjector {
                     preferConstant = preferConstantTargets,
                 )
                 addEdge(
-                    EducationalEdge(
+                    SemanticEdge(
                         source = frameNode.id,
                         target = target.id,
                         type = edgeType,
@@ -293,65 +289,65 @@ internal class SnepsEducationalGraphProjector {
         }
     }
 
-    private fun EducationalGraphBuilder.addPredicate(
+    private fun SemanticGraphBuilder.addPredicate(
         name: String,
         instanceName: String? = null,
-    ): EducationalNode =
+    ): SemanticNode =
         addNode(
-            EducationalNode(
+            SemanticNode(
                 id = listOfNotNull("predicate", name.stableKey(), instanceName?.stableKey()).joinToString(":"),
                 label = name,
-                type = EducationalNodeType.PREDICATE,
+                type = SemanticNodeType.PREDICATE,
                 originalKey = instanceName ?: name,
                 tooltip = instanceName?.let { "$it / $name" },
             )
         )
 
-    private fun EducationalGraphBuilder.addProposition(sourceNodeName: String): EducationalNode {
+    private fun SemanticGraphBuilder.addProposition(sourceNodeName: String): SemanticNode {
         val propositionName = nextPropositionName()
         val conjunction = addNode(
-            EducationalNode(
+            SemanticNode(
                 id = "P0",
                 label = "∧",
-                type = EducationalNodeType.LOGICAL_CONNECTIVE,
+                type = SemanticNodeType.LOGICAL_CONNECTIVE,
                 originalKey = "P0",
             )
         )
         val proposition = addNode(
-            EducationalNode(
+            SemanticNode(
                 id = propositionName,
                 label = propositionName,
-                type = EducationalNodeType.PROPOSITION,
+                type = SemanticNodeType.PROPOSITION,
                 originalKey = sourceNodeName,
             )
         )
         addEdge(
-            EducationalEdge(
+            SemanticEdge(
                 source = conjunction.id,
                 target = proposition.id,
-                type = EducationalEdgeType.SUPPORT,
+                type = SemanticEdgeType.SUPPORT,
                 label = "a${propositionName.drop(1)}",
             )
         )
         return proposition
     }
 
-    private fun EducationalGraphBuilder.addFrame(
+    private fun SemanticGraphBuilder.addFrame(
         frameName: String,
         sourceNodeName: String,
-        kind: EducationalFrameKind,
+        kind: SemanticFrameKind,
         roles: List<String>,
-        frameSlots: List<EducationalFrameSlot>,
-    ): EducationalNode {
+        frameSlots: List<SemanticFrameSlot>,
+    ): SemanticNode {
         val type = when (kind) {
-            EducationalFrameKind.CHARACTERISTIC -> EducationalNodeType.CHARACTERISTIC_FRAME
-            EducationalFrameKind.EVENT -> EducationalNodeType.EVENT_FRAME
-            EducationalFrameKind.FUNCTIONAL -> EducationalNodeType.FUNCTIONAL_FRAME
-            EducationalFrameKind.UNKNOWN -> EducationalNodeType.FRAME_INSTANCE
+            SemanticFrameKind.CHARACTERISTIC -> SemanticNodeType.CHARACTERISTIC_FRAME
+            SemanticFrameKind.EVENT -> SemanticNodeType.EVENT_FRAME
+            SemanticFrameKind.FUNCTIONAL -> SemanticNodeType.FUNCTIONAL_FRAME
+            SemanticFrameKind.UNKNOWN -> SemanticNodeType.FRAME_INSTANCE
         }
 
         return addNode(
-            EducationalNode(
+            SemanticNode(
                 id = "frame:${sourceNodeName.stableKey()}:${frameName.stableKey()}",
                 label = frameName,
                 type = type,
@@ -363,19 +359,19 @@ internal class SnepsEducationalGraphProjector {
         )
     }
 
-    private fun EducationalGraphBuilder.addRoleTarget(
+    private fun SemanticGraphBuilder.addRoleTarget(
         value: String,
         conceptNames: Set<String>,
         conceptDefinitions: Map<String, String>,
         instanceNames: Set<String>,
         preferConstant: Boolean = false,
-    ): EducationalNode {
+    ): SemanticNode {
         if (value.isVariableName()) {
             return addNode(
-                EducationalNode(
+                SemanticNode(
                     id = "variable:${value.variableLabel()}",
                     label = value.variableLabel(),
-                    type = EducationalNodeType.VARIABLE,
+                    type = SemanticNodeType.VARIABLE,
                     originalKey = value,
                 )
             )
@@ -385,11 +381,11 @@ internal class SnepsEducationalGraphProjector {
         val isConstant = preferConstant ||
             normalized in instanceNames ||
             value.isLiteralValue()
-        val nodeType = if (isConstant) EducationalNodeType.CONSTANT else EducationalNodeType.CONCEPT
-        val prefix = if (nodeType == EducationalNodeType.CONSTANT) "constant" else "concept"
+        val nodeType = if (isConstant) SemanticNodeType.CONSTANT else SemanticNodeType.CONCEPT
+        val prefix = if (nodeType == SemanticNodeType.CONSTANT) "constant" else "concept"
 
         return addNode(
-            EducationalNode(
+            SemanticNode(
                 id = "$prefix:${value.stableKey()}",
                 label = value,
                 type = nodeType,
@@ -399,7 +395,7 @@ internal class SnepsEducationalGraphProjector {
         )
     }
 
-    private fun EducationalGraphBuilder.addIsa(
+    private fun SemanticGraphBuilder.addIsa(
         subConcept: String,
         superConcept: String,
         conceptDefinitions: Map<String, String>,
@@ -407,59 +403,59 @@ internal class SnepsEducationalGraphProjector {
         val sub = addConcept(subConcept, conceptDefinitions[subConcept.normalized()])
         val sup = addConcept(superConcept, conceptDefinitions[superConcept.normalized()])
         addEdge(
-            EducationalEdge(
+            SemanticEdge(
                 source = sub.id,
                 target = sup.id,
-                type = EducationalEdgeType.ISA,
+                type = SemanticEdgeType.ISA,
                 label = "ISA",
             )
         )
     }
 
-    private fun EducationalGraphBuilder.addTyping(
+    private fun SemanticGraphBuilder.addTyping(
         sourceValue: String,
         conceptValue: String,
         conceptDefinitions: Map<String, String>,
     ) {
         val source = if (sourceValue.isVariableName()) {
             addNode(
-                EducationalNode(
+                SemanticNode(
                     id = "variable:${sourceValue.variableLabel()}",
                     label = sourceValue.variableLabel(),
-                    type = EducationalNodeType.VARIABLE,
+                    type = SemanticNodeType.VARIABLE,
                     originalKey = sourceValue,
                 )
             )
         } else {
             addNode(
-                EducationalNode(
+                SemanticNode(
                     id = "constant:${sourceValue.stableKey()}",
                     label = sourceValue,
-                    type = EducationalNodeType.CONSTANT,
+                    type = SemanticNodeType.CONSTANT,
                     originalKey = sourceValue,
                 )
             )
         }
         val concept = addConcept(conceptValue, conceptDefinitions[conceptValue.normalized()])
         addEdge(
-            EducationalEdge(
+            SemanticEdge(
                 source = source.id,
                 target = concept.id,
-                type = EducationalEdgeType.TYPING,
+                type = SemanticEdgeType.TYPING,
                 label = "i",
             )
         )
     }
 
-    private fun EducationalGraphBuilder.addConcept(
+    private fun SemanticGraphBuilder.addConcept(
         name: String,
         definition: String? = null,
-    ): EducationalNode =
+    ): SemanticNode =
         addNode(
-            EducationalNode(
+            SemanticNode(
                 id = "concept:${name.stableKey()}",
                 label = name,
-                type = EducationalNodeType.CONCEPT,
+                type = SemanticNodeType.CONCEPT,
                 originalKey = name,
                 tooltip = definition,
             )
@@ -548,9 +544,9 @@ internal class SnepsEducationalGraphProjector {
             predicateWire != null -> wires.filterNot { wire -> wire.relation.equals(predicateWire.relation, ignoreCase = true) }
             else -> wires
         }
-        val roles = roleWires.mapIndexed { index, wire ->
+        val roles = roleWires.map { wire ->
             FrameRole(
-                label = frameRoleLabel(index, wire.relation),
+                label = wire.relation,
                 values = wire.values,
                 originalRelation = wire.relation,
             )
@@ -600,7 +596,7 @@ internal class SnepsEducationalGraphProjector {
                     originalRelation = attributeWire.relation,
                 ),
             ),
-            kind = EducationalFrameKind.CHARACTERISTIC,
+            kind = SemanticFrameKind.CHARACTERISTIC,
             originalAttributeName = attributeWire.relation,
         )
     }
@@ -608,14 +604,14 @@ internal class SnepsEducationalGraphProjector {
     private fun RelationInstanceInfo.toEventFrameInfo(): FrameInfo =
         FrameInfo(
             name = typeName,
-            roles = roles.mapIndexed { index, role ->
+            roles = roles.map { role ->
                 FrameRole(
-                    label = semanticRoleLabel(typeName, role.relation, index),
+                    label = role.relation,
                     values = role.values,
                     originalRelation = role.relation,
                 )
             },
-            kind = EducationalFrameKind.EVENT,
+            kind = SemanticFrameKind.EVENT,
         )
 
     private fun SnepsNode.matchingFrame(frames: List<SnepsCaseFrame>): SnepsCaseFrame? =
@@ -679,38 +675,13 @@ internal class SnepsEducationalGraphProjector {
             frames.any { frame -> frame.predicateRelation?.normalized() == normalized }
     }
 
-    private fun semanticRoleLabel(predicateName: String, relationName: String, fallbackIndex: Int): String {
-        val normalizedRelation = relationName.normalized()
-        val argumentNumber = when {
-            normalizedRelation.matches(Regex("a\\d+")) -> normalizedRelation.drop(1).toIntOrNull()
-            normalizedRelation.matches(Regex("arg\\d+")) -> normalizedRelation.drop(3).toIntOrNull()
-            else -> null
-        }
-        if (argumentNumber != null) return "a$argumentNumber"
-
-        val predicateRoles = semanticRoleMappings[predicateName.normalized()].orEmpty()
-        return predicateRoles[normalizedRelation] ?: "a${fallbackIndex + 1}"
-    }
-
-    private fun frameRoleLabel(index: Int, relation: String): String {
-        val normalized = relation.normalized()
-        return when {
-            normalized == "ch" -> "ch"
-            normalized == "v" -> "v"
-            normalized == "r" -> "r"
-            normalized.matches(Regex("a\\d+")) -> normalized
-            normalized.matches(Regex("arg\\d+")) -> "a${normalized.drop(3)}"
-            else -> "role${index + 1}"
-        }
-    }
-
-    private fun classifyFrame(roles: List<String>): EducationalFrameKind {
+    private fun classifyFrame(roles: List<String>): SemanticFrameKind {
         val normalized = roles.map(String::lowercase).toSet()
         return when {
-            normalized.containsAll(setOf("ch", "v")) -> EducationalFrameKind.CHARACTERISTIC
-            normalized.any { role -> role.matches(Regex("a\\d+")) } -> EducationalFrameKind.EVENT
-            normalized.any { role -> role in functionalRoleRelations } -> EducationalFrameKind.FUNCTIONAL
-            else -> EducationalFrameKind.UNKNOWN
+            normalized.containsAll(setOf("ch", "v")) -> SemanticFrameKind.CHARACTERISTIC
+            normalized.any { role -> role.matches(Regex("a\\d+")) } -> SemanticFrameKind.EVENT
+            normalized.any { role -> role in functionalRoleRelations } -> SemanticFrameKind.FUNCTIONAL
+            else -> SemanticFrameKind.UNKNOWN
         }
     }
 
@@ -733,7 +704,7 @@ internal class SnepsEducationalGraphProjector {
     private data class FrameInfo(
         val name: String,
         val roles: List<FrameRole>,
-        val kind: EducationalFrameKind = EducationalFrameKind.UNKNOWN,
+        val kind: SemanticFrameKind = SemanticFrameKind.UNKNOWN,
         val originalAttributeName: String? = null,
     )
 
@@ -757,19 +728,6 @@ internal class SnepsEducationalGraphProjector {
         private val relTypeRelations = setOf("rel-type", "reltype")
         private val functionalRoleRelations = setOf("arg1", "arg2", "arg3", "r")
         private val internalRuleRelations = setOf("forall", "ant", "&ant", "cq")
-
-        private val semanticRoleMappings = mapOf(
-            "teachescourse" to mapOf("teacher" to "a1", "course" to "a2"),
-            "enrolledincourse" to mapOf("student" to "a1", "course" to "a2"),
-            "courseownership" to mapOf("organization" to "a1", "course" to "a2"),
-            "coursehasgroup" to mapOf("course" to "a1", "group" to "a2"),
-            "coursehaslecture" to mapOf("course" to "a1", "lecture" to "a2"),
-            "lecturehasmaterial" to mapOf("lecture" to "a1", "material" to "a2"),
-            "assignmentforgroup" to mapOf("assignment" to "a1", "group" to "a2", "lecture" to "a3"),
-            "submissionforassignment" to mapOf("student" to "a1", "submission" to "a2", "assignment" to "a3"),
-            "messageinlecturechat" to mapOf("user" to "a1", "message" to "a2", "lecture" to "a3"),
-        )
-        private const val showRelationTypeHierarchy = false
     }
 }
 

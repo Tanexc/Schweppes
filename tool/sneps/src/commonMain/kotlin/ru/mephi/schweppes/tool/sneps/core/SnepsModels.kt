@@ -30,7 +30,6 @@ internal data class SnepsWire(
 )
 
 internal data class SnepsSnapshot(
-    val relations: List<String>,
     val definedRelations: List<String>,
     val frames: List<SnepsCaseFrame>,
     val nodes: List<SnepsNode>,

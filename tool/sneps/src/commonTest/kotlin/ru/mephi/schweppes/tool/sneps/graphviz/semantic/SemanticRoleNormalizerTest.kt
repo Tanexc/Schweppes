@@ -1,4 +1,4 @@
-package ru.mephi.schweppes.tool.sneps.graphviz.educational
+package ru.mephi.schweppes.tool.sneps.graphviz.semantic
 
 import ru.mephi.schweppes.tool.sneps.graphviz.GraphvizExportMode
 import kotlin.test.Test
@@ -6,10 +6,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-class EducationalRoleNormalizerTest {
+class SemanticRoleNormalizerTest {
     @Test
     fun convertsRoleToConceptIntoRoleToVariableAndVariableTyping() {
-        val graph = EducationalGraph(
+        val graph = SemanticGraph(
             mode = GraphvizExportMode.SEMANTIC_SHORT,
             nodes = listOf(
                 predicate("p", "Pays"),
@@ -22,7 +22,7 @@ class EducationalRoleNormalizerTest {
             ),
         )
 
-        val normalized = EducationalRoleNormalizer().normalize(graph)
+        val normalized = SemanticRoleNormalizer().normalize(graph)
 
         assertTrue(normalized.edges.any { it.source == "p" && it.target == "variable:x" && it.label == "a1" })
         assertTrue(normalized.edges.any { it.source == "p" && it.target == "variable:y" && it.label == "a2" })
@@ -33,7 +33,7 @@ class EducationalRoleNormalizerTest {
 
     @Test
     fun reusesStableVariableForSharedParticipant() {
-        val graph = EducationalGraph(
+        val graph = SemanticGraph(
             mode = GraphvizExportMode.SEMANTIC_SHORT,
             nodes = listOf(
                 predicate("p1", "Enrolls"),
@@ -46,19 +46,19 @@ class EducationalRoleNormalizerTest {
             ),
         )
 
-        val normalized = EducationalRoleNormalizer().normalize(graph)
+        val normalized = SemanticRoleNormalizer().normalize(graph)
         val roleTargets = normalized.edges
-            .filter { it.type == EducationalEdgeType.ARGUMENT }
-            .map(EducationalEdge::target)
+            .filter { it.type == SemanticEdgeType.ARGUMENT }
+            .map(SemanticEdge::target)
             .toSet()
 
         assertEquals(setOf("variable:x"), roleTargets)
-        assertEquals(1, normalized.nodes.count { it.type == EducationalNodeType.VARIABLE })
+        assertEquals(1, normalized.nodes.count { it.type == SemanticNodeType.VARIABLE })
     }
 
     @Test
     fun leavesRoleToConstantUntouched() {
-        val graph = EducationalGraph(
+        val graph = SemanticGraph(
             mode = GraphvizExportMode.SEMANTIC_SHORT,
             nodes = listOf(
                 predicate("p", "TeachesCourse"),
@@ -69,27 +69,27 @@ class EducationalRoleNormalizerTest {
             ),
         )
 
-        val normalized = EducationalRoleNormalizer().normalize(graph)
+        val normalized = SemanticRoleNormalizer().normalize(graph)
 
         assertTrue(normalized.edges.any { it.source == "p" && it.target == "petrov" && it.label == "a1" })
-        assertEquals(0, normalized.nodes.count { it.type == EducationalNodeType.VARIABLE })
+        assertEquals(0, normalized.nodes.count { it.type == SemanticNodeType.VARIABLE })
         assertFalse(normalized.diagnostics.any { it.message.contains("added variable") })
     }
 
-    private fun predicate(id: String, label: String): EducationalNode =
-        EducationalNode(id, label, EducationalNodeType.PREDICATE)
+    private fun predicate(id: String, label: String): SemanticNode =
+        SemanticNode(id, label, SemanticNodeType.PREDICATE)
 
-    private fun concept(id: String, label: String): EducationalNode =
-        EducationalNode(id, label, EducationalNodeType.CONCEPT)
+    private fun concept(id: String, label: String): SemanticNode =
+        SemanticNode(id, label, SemanticNodeType.CONCEPT)
 
-    private fun constant(id: String, label: String): EducationalNode =
-        EducationalNode(id, label, EducationalNodeType.CONSTANT)
+    private fun constant(id: String, label: String): SemanticNode =
+        SemanticNode(id, label, SemanticNodeType.CONSTANT)
 
-    private fun argument(source: String, target: String, label: String, targetKey: String): EducationalEdge =
-        EducationalEdge(
+    private fun argument(source: String, target: String, label: String, targetKey: String): SemanticEdge =
+        SemanticEdge(
             source = source,
             target = target,
-            type = EducationalEdgeType.ARGUMENT,
+            type = SemanticEdgeType.ARGUMENT,
             label = label,
             originalTargetKey = targetKey,
         )

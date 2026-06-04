@@ -63,7 +63,12 @@ fun TextRedactor(
                 width = it.width
             }
     ) {
-        Row {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(end = 12.dp, bottom = 12.dp)
+                .verticalScroll(verticalScrollState)
+        ) {
             LineNumbers(
                 lineCount = lineCount,
                 textStyle = textStyle.copy(fontWeight = FontWeight.Bold),
@@ -75,10 +80,8 @@ fun TextRedactor(
             )
             Row(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(end = 12.dp, bottom = 12.dp)
+                    .weight(1f)
                     .horizontalScroll(horizontalScrollState)
-                    .verticalScroll(verticalScrollState)
             ) {
                 VerticalDivider(modifier = Modifier.fillMaxHeight())
 

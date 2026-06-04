@@ -4,7 +4,7 @@ import ru.mephi.schweppes.tool.sneps.domain.ScriptExecutionError
 import ru.mephi.schweppes.tool.sneps.domain.ScriptExecutionResult
 import ru.mephi.schweppes.tool.sneps.graphviz.GraphvizExportMode
 import ru.mephi.schweppes.tool.sneps.graphviz.GraphvizExportResult
-import ru.mephi.schweppes.tool.sneps.graphviz.educational.SnepsGraphvizExporter
+import ru.mephi.schweppes.tool.sneps.graphviz.semantic.SnepsGraphvizExporter
 
 internal class SnepsScriptRunner {
     private val network = SnepsNetwork()
@@ -41,8 +41,6 @@ internal class SnepsScriptRunner {
 
         return ScriptExecutionResult(outputs, errors)
     }
-
-    fun graphDot(): String = graphExport(GraphvizExportMode.RAW_INTERNAL).dot
 
     fun graphExport(mode: GraphvizExportMode): GraphvizExportResult =
         when (mode) {
@@ -96,7 +94,7 @@ internal class SnepsScriptRunner {
             "findassert" -> network.find(parseWirePattern(args), assertedOnly = true).asNodeSetOutput()
             "describe", "full-describe", "dump", "surface" -> args.flatMap(::describe)
             "list-nodes" -> network.nodes().map { it.displayName }
-            "list-relations" -> listOf(network.relations().joinToString(prefix = "(", postfix = ")") { it.uppercase() })
+            "list-relations" -> listOf(network.definedRelations().joinToString(prefix = "(", postfix = ")") { it.uppercase() })
             "show" -> {
                 val mode = args.firstOrNull()
                     ?.symbol()

@@ -1,17 +1,17 @@
-package ru.mephi.schweppes.tool.sneps.graphviz.educational
+package ru.mephi.schweppes.tool.sneps.graphviz.semantic
 
 internal class GraphvizDotRenderer(
     private val profile: GraphvizNotationProfile,
 ) {
-    fun render(graph: EducationalGraph): String = buildString {
-        appendLine("digraph sneps_educational {")
+    fun render(graph: SemanticGraph): String = buildString {
+        appendLine("digraph sneps_semantic {")
         appendGraphAttributes()
         appendDefaultNodeAttributes()
         appendDefaultEdgeAttributes()
 
         val clusteredNodeIds = if (profile.layout.clusterNodes) {
             graph.nodes
-                .mapNotNull(EducationalNode::cluster)
+                .mapNotNull(SemanticNode::cluster)
                 .distinct()
                 .flatMap { cluster -> appendCluster(cluster, graph.nodes.filter { it.cluster == cluster }) }
                 .toSet()
@@ -70,74 +70,49 @@ internal class GraphvizDotRenderer(
         appendLine("  ];")
     }
 
-    private fun StringBuilder.appendReportRanks(graph: EducationalGraph) {
+    private fun StringBuilder.appendReportRanks(graph: SemanticGraph) {
         if (graph.mode == ru.mephi.schweppes.tool.sneps.graphviz.GraphvizExportMode.RAW_INTERNAL) return
 
         appendPropositionRanks(graph)
         appendPredicateRanks(graph)
         appendFrameRanks(graph)
-        appendKnownInstanceRanks(graph)
-        appendConceptRanks(graph)
     }
 
-    private fun StringBuilder.appendPropositionRanks(graph: EducationalGraph) {
+    private fun StringBuilder.appendPropositionRanks(graph: SemanticGraph) {
         val propositions = graph.nodes
-            .filter { node -> node.type == EducationalNodeType.PROPOSITION && node.label.matches(Regex("P\\d+")) }
+            .filter { node -> node.type == SemanticNodeType.PROPOSITION && node.label.matches(Regex("P\\d+")) }
             .sortedBy { node -> node.label.drop(1).toIntOrNull() ?: Int.MAX_VALUE }
         if (propositions.isEmpty()) return
 
         graph.nodes.firstOrNull { node -> node.id == "P0" }?.let { node ->
             appendLine("  { rank=min; ${node.id.dotId()}; }")
         }
-        propositions.chunked(5).forEach { chunk -> appendRankSame(chunk.map(EducationalNode::id)) }
-        appendInvisibleChain(propositions.map(EducationalNode::id))
+        propositions.chunked(5).forEach { chunk -> appendRankSame(chunk.map(SemanticNode::id)) }
+        appendInvisibleChain(propositions.map(SemanticNode::id))
     }
 
-    private fun StringBuilder.appendPredicateRanks(graph: EducationalGraph) {
+    private fun StringBuilder.appendPredicateRanks(graph: SemanticGraph) {
         val relationPredicates = graph.nodes
-            .filter { node -> node.type == EducationalNodeType.PREDICATE && node.originalKey?.matches(Regex("R\\d+", RegexOption.IGNORE_CASE)) == true }
+            .filter { node -> node.type == SemanticNodeType.PREDICATE && node.originalKey?.matches(Regex("R\\d+", RegexOption.IGNORE_CASE)) == true }
             .sortedBy { node -> node.originalKey?.drop(1)?.toIntOrNull() ?: Int.MAX_VALUE }
         if (relationPredicates.isEmpty()) return
 
-        relationPredicates.chunked(4).forEach { chunk -> appendRankSame(chunk.map(EducationalNode::id)) }
-        relationPredicates.chunked(4).forEach { chunk -> appendInvisibleChain(chunk.map(EducationalNode::id)) }
+        relationPredicates.chunked(4).forEach { chunk -> appendRankSame(chunk.map(SemanticNode::id)) }
+        relationPredicates.chunked(4).forEach { chunk -> appendInvisibleChain(chunk.map(SemanticNode::id)) }
     }
 
-    private fun StringBuilder.appendFrameRanks(graph: EducationalGraph) {
+    private fun StringBuilder.appendFrameRanks(graph: SemanticGraph) {
         val eventFrames = graph.nodes
             .filter { node ->
-                node.type == EducationalNodeType.EVENT_FRAME &&
+                node.type == SemanticNodeType.EVENT_FRAME &&
                     node.originalKey?.matches(Regex("R\\d+", RegexOption.IGNORE_CASE)) == true
             }
             .sortedBy { node -> node.originalKey?.drop(1)?.toIntOrNull() ?: Int.MAX_VALUE }
-        eventFrames.chunked(4).forEach { chunk -> appendRankSame(chunk.map(EducationalNode::id)) }
+        eventFrames.chunked(4).forEach { chunk -> appendRankSame(chunk.map(SemanticNode::id)) }
 
         val characteristicFrames = graph.nodes
-            .filter { node -> node.type == EducationalNodeType.CHARACTERISTIC_FRAME }
-        characteristicFrames.chunked(5).forEach { chunk -> appendRankSame(chunk.map(EducationalNode::id)) }
-    }
-
-    private fun StringBuilder.appendKnownInstanceRanks(graph: EducationalGraph) {
-        val ids = graph.nodes.associateBy { node -> node.label.lowercase() }
-        listOf(
-            listOf("petrov", "anna", "gregory", "mephi"),
-            listOf("kotlinbackend"),
-            listOf("groupb23514", "lectureintro", "assignmentone"),
-            listOf("slidesintro", "annasubmissionone", "chatmessageone"),
-        ).forEach { labels ->
-            appendRankSame(labels.mapNotNull { label -> ids[label]?.id })
-        }
-    }
-
-    private fun StringBuilder.appendConceptRanks(graph: EducationalGraph) {
-        val ids = graph.nodes.associateBy { node -> node.label.lowercase() }
-        listOf(
-            listOf("student", "teacher", "course", "lecture", "learningmaterial", "assignment", "submission", "organization", "group", "message"),
-            listOf("user", "learningcontent"),
-            listOf("person"),
-        ).forEach { labels ->
-            appendRankSame(labels.mapNotNull { label -> ids[label]?.id })
-        }
+            .filter { node -> node.type == SemanticNodeType.CHARACTERISTIC_FRAME }
+        characteristicFrames.chunked(5).forEach { chunk -> appendRankSame(chunk.map(SemanticNode::id)) }
     }
 
     private fun StringBuilder.appendRankSame(ids: List<String>) {
@@ -152,7 +127,7 @@ internal class GraphvizDotRenderer(
         appendLine("  edge [style=\"solid\", weight=\"1\"];")
     }
 
-    private fun StringBuilder.appendCluster(cluster: String, nodes: List<EducationalNode>): List<String> {
+    private fun StringBuilder.appendCluster(cluster: String, nodes: List<SemanticNode>): List<String> {
         if (nodes.isEmpty()) return emptyList()
 
         appendLine("  subgraph cluster_${cluster.dotName()} {")
@@ -162,10 +137,10 @@ internal class GraphvizDotRenderer(
         appendLine("    penwidth=\"0.8\";")
         nodes.forEach { node -> appendNode(node, indent = "    ") }
         appendLine("  }")
-        return nodes.map(EducationalNode::id)
+        return nodes.map(SemanticNode::id)
     }
 
-    private fun StringBuilder.appendNode(node: EducationalNode, indent: String) {
+    private fun StringBuilder.appendNode(node: SemanticNode, indent: String) {
         val attributes = profile.nodeAttributes(node)
         appendLine("$indent${node.id.dotId()} ${nodeAttributes(attributes)};")
     }
@@ -181,7 +156,7 @@ internal class GraphvizDotRenderer(
         return rendered.joinToString(separator = ", ", prefix = "[", postfix = "]")
     }
 
-    private fun edgeAttributes(edge: EducationalEdge): String =
+    private fun edgeAttributes(edge: SemanticEdge): String =
         profile.edgeAttributes(edge)
             .map { (key, value) -> "$key=${value.dotValue()}" }
             .joinToString(separator = ", ", prefix = "[", postfix = "]")
