@@ -70,6 +70,12 @@ internal class SnepsScriptRunner {
                 network.undefineRelations(relations)
                 listOf("Relations undefined: ${relations.joinToString(" ") { it.uppercase() }}")
             }
+            "build" -> listOf(network.build(parseWires(args), asserted = false).asNodeSet())
+            "assert", "adopt", "add" -> evaluateAssertNodes(args, forward = command == "add").asNodeSetOutput()
+            "deduce" -> network.deduce(parseWirePattern(args)).asNodeSetOutput()
+            "find" -> network.find(parseWirePattern(args), assertedOnly = false).asNodeSetOutput()
+            "findassert" -> network.find(parseWirePattern(args), assertedOnly = true).asNodeSetOutput()
+            "describe", "full-describe", "dump", "surface" -> args.flatMap(::describe)
             "define-frame" -> {
                 val frame = parseFrame(args)
                 network.defineFrame(frame)
@@ -87,12 +93,6 @@ internal class SnepsScriptRunner {
                 args.mapNotNull { expression -> expression.symbol()?.let(network::frame) }
                     .map { frame -> "(FRAME ${frame.describe()})" }
             }
-            "build" -> listOf(network.build(parseWires(args), asserted = false).asNodeSet())
-            "assert", "adopt", "add" -> evaluateAssertNodes(args, forward = command == "add").asNodeSetOutput()
-            "deduce" -> network.deduce(parseWirePattern(args)).asNodeSetOutput()
-            "find" -> network.find(parseWirePattern(args), assertedOnly = false).asNodeSetOutput()
-            "findassert" -> network.find(parseWirePattern(args), assertedOnly = true).asNodeSetOutput()
-            "describe", "full-describe", "dump", "surface" -> args.flatMap(::describe)
             "list-nodes" -> network.nodes().map { it.displayName }
             "list-relations" -> listOf(network.definedRelations().joinToString(prefix = "(", postfix = ")") { it.uppercase() })
             "show" -> {

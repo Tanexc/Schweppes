@@ -111,7 +111,6 @@ internal class SnepsNetwork {
                                 origin = SnepsNodeOrigin.INFERRED,
                             )
                             factsBySignature[fact.signature] = SnepsFact(
-                                wires = fact.wires,
                                 node = node,
                                 derived = true
                             )
@@ -170,7 +169,7 @@ internal class SnepsNetwork {
         definedRelations.any { relation -> relation.equals(this, ignoreCase = true) }
 
     private fun registerFact(node: SnepsNode, derived: Boolean) {
-        val fact = SnepsFact.from(node, derived)
+        val fact = SnepsFact(node, derived)
         factsBySignature[fact.signature] = fact
     }
 
@@ -236,7 +235,6 @@ internal class SnepsNetwork {
                         origin = SnepsNodeOrigin.INFERRED,
                     )
                     factsBySignature[fact.signature] = SnepsFact(
-                        wires = fact.wires,
                         node = node,
                         derived = true
                     )

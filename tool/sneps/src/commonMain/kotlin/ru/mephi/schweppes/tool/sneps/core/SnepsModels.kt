@@ -99,12 +99,6 @@ internal sealed interface PatternTerm {
     data class Constant(val value: String) : PatternTerm
     data class Variable(val name: String) : PatternTerm
 
-    fun matches(actual: String): Boolean =
-        when (this) {
-            is Constant -> value.equals(actual, ignoreCase = true)
-            is Variable -> true
-        }
-
     fun asNodeName(): String =
         when (this) {
             is Constant -> value
@@ -113,20 +107,14 @@ internal sealed interface PatternTerm {
 }
 
 internal data class SnepsFact(
-    val wires: List<SnepsWire>,
     val node: SnepsNode,
     val derived: Boolean
 ) {
-    val signature: String = wires.signature()
+    val wires: List<SnepsWire>
+        get() = node.wires
 
-    companion object {
-        fun from(node: SnepsNode, derived: Boolean): SnepsFact =
-            SnepsFact(
-                wires = node.wires,
-                node = node,
-                derived = derived
-            )
-    }
+    val signature: String
+        get() = wires.signature()
 }
 
 internal data class PatternFact(
@@ -157,7 +145,6 @@ internal data class PatternFact(
                                 bound.equals(queryValue.value, ignoreCase = true)
                             }
                         }
-                        consequentValue is PatternTerm.Variable && queryValue is PatternTerm.Variable -> true
                         else -> false
                     }
                 }
