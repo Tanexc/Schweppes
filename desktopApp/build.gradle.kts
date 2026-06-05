@@ -28,7 +28,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Exe, TargetFormat.Msi, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "Schweppes"
-            packageVersion = "1.0.2"
+            packageVersion = "1.0.3"
             includeAllModules = true
             modules(
                 "java.management",
